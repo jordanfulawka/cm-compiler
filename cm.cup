@@ -112,10 +112,10 @@ program
 
 
 declaration_list
-  ::= declaration_list:dl declaration:d
+  ::= declaration:d declaration_list:dl
       {: RESULT = new DecList(((Absyn)d).row, ((Absyn)d).col, d, dl); :}
-  | declaration:d
-      {: RESULT = new DecList(((Absyn)d).row, ((Absyn)d).col, d, null); :}
+  |
+      {: RESULT = null; :}
   ;
 
 
@@ -163,7 +163,7 @@ params
   ;
 
 param_list
-  ::= param_list:pl COMMA param:p
+  ::= param:p COMMA param_list:pl
       {: RESULT = new VarDecList(((Absyn)p).row, ((Absyn)p).col, p, pl); :}
   | param:p
       {: RESULT = new VarDecList(((Absyn)p).row, ((Absyn)p).col, p, null); :}
@@ -183,7 +183,7 @@ compound_stmt
   ;
 
 local_declarations
-  ::= local_declarations:lds var_declaration:vd
+  ::= var_declaration:vd local_declarations:lds
       {: RESULT = new VarDecList(((Absyn)vd).row, ((Absyn)vd).col, vd, lds); :}
   |
       {: RESULT = null; :}
@@ -191,7 +191,7 @@ local_declarations
 
 
 statement_list
-  ::= statement_list:sts statement:s
+  ::= statement:s statement_list:sts
       {: RESULT = new ExpList(((Absyn)s).row, ((Absyn)s).col, s, sts); :}
   |
       {: RESULT = null; :}
@@ -312,7 +312,7 @@ args
   ;
 
 arg_list
-  ::= arg_list:al COMMA expression:e
+  ::= expression:e COMMA arg_list:al
       {: RESULT = new ExpList(((Absyn)e).row, ((Absyn)e).col, e, al); :}
   | expression:e
       {: RESULT = new ExpList(((Absyn)e).row, ((Absyn)e).col, e, null); :}
