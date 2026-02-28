@@ -6,9 +6,7 @@ CUP=$(JAVA) $(CLASSPATH) java_cup.Main
 
 all: Main.class
 
-Main.class: absyn/*.java parser.java sym.java Lexer.java Scanner.java Main.java
-
-%.class: %.java
+Main.class: absyn/*.java parser.java sym.java Lexer.java Scanner.java Main.java 
 	$(JAVAC) $(CLASSPATH) $^
 
 Lexer.java: cm.flex
@@ -21,3 +19,9 @@ parser.java: cm.cup
 
 clean:
 	rm -f parser.java Lexer.java sym.java *.class absyn/*.class *~
+
+scan: Main.class
+	$(JAVA) $(CLASSPATH) Scanner < $(FILE)
+
+parse: Main.class
+	$(JAVA) $(CLASSPATH) Main $(FILE)

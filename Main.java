@@ -8,7 +8,11 @@ class Main {
       parser p = new parser(new Lexer(new FileReader(argv[0])));
       DecList result = (DecList)(p.parse().value);
 
-      System.out.println("Parse finished.");
+      if (parser.valid) {
+        System.out.println("Parse OK");
+      } else {
+        System.out.println("Parse completed with errors");
+      }
 
       if (result != null) {
         System.out.println("Abstract Syntax Tree:");
