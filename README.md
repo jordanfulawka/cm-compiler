@@ -11,7 +11,17 @@ Run ```make clean``` to remove all the compiled files so you can rebuild
 (On Linux Server)
 For the scanner run:
 ```java -cp /usr/share/java/java-cup-0.11b.jar:/usr/share/java/java-cup-0.11b-runtime.jar:. Scanner < fac.cm```
+or
+```make scan FILE=fac.cm```
 
 
-For parser and abstract syntax tree run:
-```java -cp /usr/share/java/java-cup-0.11b-runtime.jar:. Main fac.cm```
+For parser without abstract syntax tree:
+```java -cp /usr/share/java/java-cup-0.11b.jar:/usr/share/java/java-cup-0.11b-runtime.jar:. Main fac.cm```
+or
+```make parse FILE=fac.cm```
+
+
+For parser with abstract syntax tree:
+```java -cp /usr/share/java/java-cup-0.11b.jar:/usr/share/java/java-cup-0.11b-runtime.jar:. Main -a fac.cm```
+or
+```make parse FILE=fac.cm FLAGS=-a```

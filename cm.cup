@@ -1,5 +1,5 @@
 /*
-  Created by: Fei Song (adapted by Simonas Tamkevicius)
+  Created by: Fei Song (adapted by Simonas Tamkevicius and Jordan Fulawka)
   File Name: cm.cup
 */
    
@@ -12,6 +12,12 @@ import java_cup.runtime.Symbol;
 /* Parser code to change the way the parser reports errors (include
    line and column number of the error). */
 parser code {:
+
+    /* added to override default CUP syntax error reporting */
+    @Override
+    public void syntax_error(Symbol cur_token) {
+
+    }
     
     /* Change the method report_error so it will display the line and
        column of where the error occurred in the input as well as the
@@ -48,7 +54,7 @@ parser code {:
    
         /* Add to the end of the StringBuffer error message created in
            this method the message that was passed into this method. */
-        m.append(" : "+message);
+        m.append(": "+message);
    
         /* Print the contents of the StringBuffer 'm', which contains
            an error message, out on a line. */
@@ -137,9 +143,7 @@ var_declaration
       {: RESULT = new ArrayDec(((NameTy)t).row, ((NameTy)t).col, t, id, Integer.parseInt(n)); :}
   | type_specifier:t ID:id error
       {:
-        parser.valid = false;
-        System.err.println("Syntax error in variable declaration near line " + (idleft+1) + ", col " + (idright+1)
-                           + " (expected ';' or '[' after identifier '" + id + "')");
+        parser.report_error("Syntax error in variable declaration, expected ';' or '[' after identifier '" + id + "'", new Symbol(sym.ID, idleft, idright, id));
         RESULT = new SimpleDec(((NameTy)t).row, ((NameTy)t).col, t, id);
       :}
   ;
@@ -157,11 +161,21 @@ type_specifier
 fun_declaration
   ::= type_specifier:t ID:id LPAREN params:ps RPAREN compound_stmt:body
       {: RESULT = new FunctionDec(((NameTy)t).row, ((NameTy)t).col, t, id, ps, body); :}
-  ;
+  | type_specifier:t ID:id LPAREN params:ps error compound_stmt:body
+      {:
+        parser.report_error("Syntax error: missing ')' in function declaration", new Symbol(sym.ID, idleft, idright, id));
+        RESULT = new FunctionDec(((NameTy)t).row, ((NameTy)t).col, t, id, ps, body);
+      :}
+    ;
 
 fun_prototype
   ::= type_specifier:t ID:id LPAREN params:ps RPAREN SEMI:s
       {: RESULT = new FunctionDec(((NameTy)t).row, ((NameTy)t).col, t, id, ps, new NilExp(sleft, sright)); :}
+  | type_specifier:t ID:id error
+    {:
+        parser.report_error("Syntax error in function prototype declaration after identifier '" + id + "'", new Symbol(sym.ID, idleft, idright, id));
+        RESULT = new SimpleDec(((NameTy)t).row, ((NameTy)t).col, t, id);
+    :}
   ;
 
 params
@@ -214,8 +228,7 @@ statement
    | return_stmt:rs      {: RESULT = rs; :}
    | error SEMI:s
       {:
-        parser.valid = false;
-        System.err.println("Syntax error in statement; skipping to ';' at line " + (sleft+1) + ", col " + (sright+1));
+        parser.report_error("Syntax error in statement; skipping to ';'.", new Symbol(sym.SEMI, sleft, sright, s));
         RESULT = new NilExp(sleft, sright);
       :}
   ;
@@ -224,25 +237,40 @@ statement
 expression_stmt
   ::= expression:e SEMI:s {: RESULT = e; :}
    | SEMI:s               {: RESULT = new NilExp(sleft, sright); :}
-   | ERROR:err SEMI:s
+   | error SEMI:s
       {:
-        parser.valid = false;
-        System.err.println("Lexical error token '" + err + "' near line " + (errleft+1) + ", col " + (errright+1));
+        parser.report_error("Missing ';' after expression", new Symbol(sym.SEMI, sleft, sright, s));
         RESULT = new NilExp(sleft, sright);
       :}
   ;
 
 selection_stmt
-  ::= IF:i LPAREN expression:test RPAREN statement:thenp
-      {: RESULT = new IfExp(ileft, iright, test, thenp, new NilExp(ileft, iright)); :}
+  ::= IF:i LPAREN expression:e RPAREN statement:thenp
+      {: RESULT = new IfExp(ileft, iright, e, thenp, new NilExp(ileft, iright)); :}
       %prec IFX
-  | IF:i LPAREN expression:test RPAREN statement:thenp ELSE statement:elsep
-      {: RESULT = new IfExp(ileft, iright, test, thenp, elsep); :}
+  | IF:i LPAREN expression:e RPAREN statement:thenp ELSE statement:elsep
+      {: RESULT = new IfExp(ileft, iright, e, thenp, elsep); :}
+  | IF:i LPAREN expression:e error statement:thenp
+      {:
+        parser.report_error("Missing ')' in if statement", new Symbol(sym.IF, ileft, iright));
+        RESULT = new IfExp(ileft, iright, e, thenp, new NilExp(ileft, iright));
+      :}
+      %prec IFX
+  | IF:i LPAREN expression:e error statement:thenp ELSE statement:elsep
+      {:
+        parser.report_error("Missing ')' in if-else statement", new Symbol(sym.IF, ileft, iright));
+        RESULT = new IfExp(ileft, iright, e, thenp, elsep);
+      :}
   ;
 
 iteration_stmt
-  ::= WHILE:w LPAREN expression:test RPAREN statement:body
-      {: RESULT = new WhileExp(wleft, wright, test, body); :}
+  ::= WHILE:w LPAREN expression:e RPAREN statement:body
+      {: RESULT = new WhileExp(wleft, wright, e, body); :}
+  | WHILE:w LPAREN expression:e error statement:body
+      {:
+        parser.report_error("Missing ')' in while statement", new Symbol(sym.WHILE, wleft, wright));
+        RESULT = new WhileExp(wleft, wright, e, body);
+      :}
   ;
   
 return_stmt
@@ -250,6 +278,16 @@ return_stmt
       {: RESULT = new ReturnExp(rleft, rright, e); :}
   | RETURN:r SEMI:s
       {: RESULT = new ReturnExp(rleft, rright, new NilExp(sleft, sright)); :}
+  | RETURN:r expression:e error
+      {:
+        parser.report_error("Missing ';' after return statement", new Symbol(sym.RETURN, rleft, rright));
+        RESULT = new ReturnExp(rleft, rright, e);
+      :}
+  | RETURN:r error
+      {:
+        parser.report_error("Missing ';' after return statement", new Symbol(sym.RETURN, rleft, rright));
+        RESULT = new ReturnExp(rleft, rright, new NilExp(rleft, rright));
+      :}
   ;
 
 

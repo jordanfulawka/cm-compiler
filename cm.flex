@@ -131,7 +131,7 @@ identifier = {letter}+
 {number}           { return symbol(sym.NUM, yytext()); }
 {identifier}       { return symbol(sym.ID, yytext()); }
 {WhiteSpace}+      { /* skip whitespace */ }
-"/*" [^]* "*/"    { /* skip comments */ }
+"/*" ~ "*/"    { /* skip comments */ }
 . {
   System.err.println("Lexical error at line " + (yyline+1) + ", col " + (yycolumn+1)
       + ": illegal character '" + yytext() + "'");

@@ -163,8 +163,8 @@ public class ShowTreeVisitor implements AbsynVisitor {
     System.out.println("IfExp");
 
     indent(level + 1);
-    System.out.println("test:");
-    if (ifExp.test != null) ifExp.test.accept(this, level + 2);
+    System.out.println("exp:");
+    if (ifExp.e != null) ifExp.e.accept(this, level + 2);
 
     indent(level + 1);
     System.out.println("then:");
@@ -181,8 +181,8 @@ public class ShowTreeVisitor implements AbsynVisitor {
     System.out.println("WhileExp");
 
     indent(level + 1);
-    System.out.println("test:");
-    if (whileExp.test != null) whileExp.test.accept(this, level + 2);
+    System.out.println("exp:");
+    if (whileExp.e != null) whileExp.e.accept(this, level + 2);
 
     indent(level + 1);
     System.out.println("body:");

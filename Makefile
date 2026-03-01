@@ -24,4 +24,4 @@ scan: Main.class
 	$(JAVA) $(CLASSPATH) Scanner < $(FILE)
 
 parse: Main.class
-	$(JAVA) $(CLASSPATH) Main $(FILE)
+	$(JAVA) $(CLASSPATH) Main $(FLAGS) $(FILE)
