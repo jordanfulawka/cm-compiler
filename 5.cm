@@ -1,0 +1,58 @@
+/* 5.cm - Many Errors Test: Many Lexical and Syntactic Errors
+
+Description: This program contains numerous lexical and syntactic errors to test the parser's error handling capabilities.
+This is a stress test of all of the different aspects of our error handling and recovery implementations.
+
+Lexical Errors:
+    1. Lexical error at line 25, col 6: illegal character '%'
+    2. Lexical error at line 26, col 6: illegal character '?'
+    3. Lexical error at line 27, col 6: illegal character ':'
+    4. Lexical error at line 28, col 6: illegal character '^'
+    5. Lexical error at line 29, col 5: illegal character '`'
+    6. Lexical error at line 29, col 7: illegal character '`'
+Syntactic Errors:
+    1. Error in line 25, column 5: Syntax error in variable declaration, expected ';' or '[' after identifier 'a'
+    2. Error in line 35, column 8: Syntax error in statement; skipping to ';'.
+    3. Error in line 36, column 3: Missing ')' in if-else statement
+    4. Error in line 42, column 3: Missing ')' in while statement
+    5. Error in line 46, column 3: Missing ';' after return statement
+    6. Error in line 49, column 6: Syntax error: missing ')' or '}' in function declaration
+
+Expected Result: The scanner and parser should report all of the errors and continue parsing the rest of the code.
+It should contain 6 lexical errors and 6 syntactic errors in total. 
+*/
+
+int a%b;
+int c?;
+int d:e;
+int f^;
+int `g`;
+
+int x;
+
+void main(void) {
+  x = 1
+  int y;
+  if (x > 0 {
+    y = x + 1;
+  } else {
+    y = 0;
+  }
+
+  while (y > 0 {
+    y = y - 1;
+  }
+
+  return y
+}
+
+void broken(void) 
+  int z;
+  z = ;
+  output(z);
+}
+void another(void) {
+  int w;
+  w = 1;
+  output(w);
+}

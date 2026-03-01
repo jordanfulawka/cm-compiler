@@ -163,7 +163,7 @@ fun_declaration
       {: RESULT = new FunctionDec(((NameTy)t).row, ((NameTy)t).col, t, id, ps, body); :}
   | type_specifier:t ID:id LPAREN params:ps error compound_stmt:body
       {:
-        parser.report_error("Syntax error: missing ')' in function declaration", new Symbol(sym.ID, idleft, idright, id));
+        parser.report_error("Syntax error: missing ')' or '}' in function declaration", new Symbol(sym.ID, idleft, idright, id));
         RESULT = new FunctionDec(((NameTy)t).row, ((NameTy)t).col, t, id, ps, body);
       :}
     ;

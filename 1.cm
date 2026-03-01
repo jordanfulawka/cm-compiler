@@ -1,0 +1,64 @@
+/* 1.cm - Sample C-Minus Program with No Errors
+
+Description: This program should compile with no lexical or syntactic errors and testing for correct handling of all the features of C-minus.
+This file is testing the following:
+- Global variable declaration
+- Correct handling of function prototypes
+- Correct function structure with return statement
+- Main function with void parameter
+- Local variable declarations (int, array, and bool)
+- Assignment operations
+- While loop
+- If/else statement
+ 
+ Expected result: The compiler should parse this file successfully with
+ no lexical or syntactic errors;
+ */
+
+/* Test global variable */
+int total;
+
+/* Test function prototype */
+int square(int x);
+
+/* Test function that returns x*x */
+int square(int x) {
+  return x * x;
+}
+
+/* Test main function */
+int main(void) {
+
+  int i;
+  int values[5];
+  int sum;
+  bool largeNumber;
+
+  sum = 0;
+  i = 0;
+
+  /* Testing function call and while loop */
+  while (i < 5) {
+    values[i] = square(i);
+    sum = sum + values[i];
+    i = i + 1;
+  }
+
+  total = sum;
+
+  /* Check if sum is large */
+  if (sum > 20) {
+    largeNumber = true;
+  } else {
+    largeNumber = false;
+  }
+
+  /* Output result */
+  if (largeNumber == true) {
+    output(sum);
+  } else {
+    output(0);
+  }
+
+  return 0;
+}
