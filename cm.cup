@@ -141,9 +141,13 @@ var_declaration
       {: RESULT = new SimpleDec(((NameTy)t).row, ((NameTy)t).col, t, id); :}
   | type_specifier:t ID:id LBRACK NUM:n RBRACK SEMI:s
       {: RESULT = new ArrayDec(((NameTy)t).row, ((NameTy)t).col, t, id, Integer.parseInt(n)); :}
-  | type_specifier:t ID:id error
+  | type_specifier:t ID:id ERROR:bad SEMI:s
       {:
-        parser.report_error("Syntax error in variable declaration, expected ';' or '[' after identifier '" + id + "'", new Symbol(sym.ID, idleft, idright, id));
+        parser.valid = false;
+        System.err.println(
+          "Error in line " + (idleft+1) + ", column " + (idright+1)
+          + ": Syntax error in variable declaration, expected ';' or '[' after identifier '" + id + "'"
+        );
         RESULT = new SimpleDec(((NameTy)t).row, ((NameTy)t).col, t, id);
       :}
   ;
@@ -171,11 +175,6 @@ fun_declaration
 fun_prototype
   ::= type_specifier:t ID:id LPAREN params:ps RPAREN SEMI:s
       {: RESULT = new FunctionDec(((NameTy)t).row, ((NameTy)t).col, t, id, ps, new NilExp(sleft, sright)); :}
-  | type_specifier:t ID:id error
-    {:
-        parser.report_error("Syntax error in function prototype declaration after identifier '" + id + "'", new Symbol(sym.ID, idleft, idright, id));
-        RESULT = new SimpleDec(((NameTy)t).row, ((NameTy)t).col, t, id);
-    :}
   ;
 
 params
@@ -237,11 +236,6 @@ statement
 expression_stmt
   ::= expression:e SEMI:s {: RESULT = e; :}
    | SEMI:s               {: RESULT = new NilExp(sleft, sright); :}
-   | error SEMI:s
-      {:
-        parser.report_error("Missing ';' after expression", new Symbol(sym.SEMI, sleft, sright, s));
-        RESULT = new NilExp(sleft, sright);
-      :}
   ;
 
 selection_stmt

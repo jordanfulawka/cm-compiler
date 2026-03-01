@@ -2,7 +2,7 @@ import java.io.*;
 import absyn.*;
 import java_cup.runtime.Symbol;
 
-class Main {
+class CM {
   public static boolean SHOW_TREE = false;
   static public void main(String argv[]) {
     try {
