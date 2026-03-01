@@ -150,6 +150,11 @@ var_declaration
         );
         RESULT = new SimpleDec(((NameTy)t).row, ((NameTy)t).col, t, id);
       :}
+  | type_specifier:t ID:id error
+      {:
+        parser.report_error("Syntax error in variable declaration, expected ';' or '[' after identifier '" + id + "'", new Symbol(sym.ID, idleft, idright, id));
+        RESULT = new SimpleDec(((NameTy)t).row, ((NameTy)t).col, t, id);
+      :}
   ;
 
 
@@ -170,11 +175,21 @@ fun_declaration
         parser.report_error("Syntax error: missing ')' or '}' in function declaration", new Symbol(sym.ID, idleft, idright, id));
         RESULT = new FunctionDec(((NameTy)t).row, ((NameTy)t).col, t, id, ps, body);
       :}
+  | type_specifier:t ID:id LPAREN error RPAREN compound_stmt:body
+      {:
+        parser.report_error("Invalid parameter in function declaration", new Symbol(sym.ID, idleft, idright, id));
+        RESULT = new FunctionDec(((NameTy)t).row, ((NameTy)t).col, t, id, null, body);
+      :}
     ;
 
 fun_prototype
   ::= type_specifier:t ID:id LPAREN params:ps RPAREN SEMI:s
       {: RESULT = new FunctionDec(((NameTy)t).row, ((NameTy)t).col, t, id, ps, new NilExp(sleft, sright)); :}
+  | type_specifier:t ID:id LPAREN error RPAREN SEMI:s
+      {:
+        parser.report_error("Invalid parameter in function prototype", new Symbol(sym.ID, idleft, idright, id));
+        RESULT = new FunctionDec(((NameTy)t).row, ((NameTy)t).col, t, id, null, new NilExp(sleft, sright));
+      :}
   ;
 
 params
