@@ -1,0 +1,21 @@
+/* 3.cm - Syntactic Errors: Missing Semicolons
+
+Description: This sample program contains 3 syntax errors due to missing semicolons. We are testing how the parser recovers from these missing semicolon errors
+
+Expected errors:
+1. Error in line 14, column 5: Syntax error in variable declaration, expected ';' or '[' after identifier 'x'
+2. Error in line 19, column 9: Syntax error in statement; skipping to ';'.
+3. Error in line 20, column 3: Missing ';' after return statement
+
+Expected result: The parser should recognize that the variable declaration is invalid (missing a semi colon), the statement (x = 10) is invalid (missing a semi colon),
+and the return statement is invalid (missing a semi colon). It should parse the rest of the code without issues.
+*/
+
+int x
+int y;
+
+void main(void) {
+  x = 10
+  y = 20;
+  return x
+}

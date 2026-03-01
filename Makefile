@@ -4,11 +4,9 @@ CLASSPATH=-cp /usr/share/java/java-cup-0.11b.jar:/usr/share/java/java-cup-0.11b-
 JFLEX=jflex
 CUP=$(JAVA) $(CLASSPATH) java_cup.Main
 
-all: Main.class
+all: CM.class
 
-Main.class: absyn/*.java parser.java sym.java Lexer.java Scanner.java Main.java
-
-%.class: %.java
+CM.class: absyn/*.java parser.java sym.java Lexer.java Scanner.java CM.java 
 	$(JAVAC) $(CLASSPATH) $^
 
 Lexer.java: cm.flex
@@ -21,3 +19,9 @@ parser.java: cm.cup
 
 clean:
 	rm -f parser.java Lexer.java sym.java *.class absyn/*.class *~
+
+scan: CM.class
+	$(JAVA) $(CLASSPATH) Scanner < $(FILE)
+
+parse: CM.class
+	$(JAVA) $(CLASSPATH) CM $(FLAGS) $(FILE)

@@ -1,0 +1,33 @@
+/* 4.cm - Syntactic Errors: Mismatched parentheses and brackets
+
+Description: This sample program contains 3 syntax errors where parentheses or brackets are missing.
+We are testing to see if the parser can recover from missing delimiters.
+
+Expected errors:
+    1. Error in line 21, column 3: Missing ')' in if-else statement
+    2. Error in line 27, column 3: Missing ')' in while statement
+    3. Error in line 31, column 12: Syntax error in statement; skipping to ';'.
+
+Expected result: The parser should detect the missing closing parentheses and opening bracket.
+The rest of the code should be parsed without issues.
+*/
+
+int arr[10];
+
+void main(void) {
+  int a;
+  a = input();
+
+  if (a > 0 {
+    output(a);
+  } else {
+    output(0);
+  }
+
+  while (a > 0 {
+    a = a - 1;
+  }
+
+  arr0] = 5;
+  output(arr[0]);
+}

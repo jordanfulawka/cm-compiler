@@ -1,5 +1,5 @@
 /*
-  Created by: Fei Song (adapted by Simonas Tamkevicius)
+  Created by: Fei Song (adapted by Simonas Tamkevicius and Jordan Fulawka)
   File Name: cm.cup
 */
    
@@ -12,6 +12,12 @@ import java_cup.runtime.Symbol;
 /* Parser code to change the way the parser reports errors (include
    line and column number of the error). */
 parser code {:
+
+    /* added to override default CUP syntax error reporting */
+    @Override
+    public void syntax_error(Symbol cur_token) {
+
+    }
     
     /* Change the method report_error so it will display the line and
        column of where the error occurred in the input as well as the
@@ -19,6 +25,7 @@ parser code {:
        String 'message'. */
     public void report_error(String message, Object info) {
    
+        valid = false;
         /* Create a StringBuffer called 'm' with the string 'Error' in it. */
         StringBuffer m = new StringBuffer("Error");
    
@@ -47,7 +54,7 @@ parser code {:
    
         /* Add to the end of the StringBuffer error message created in
            this method the message that was passed into this method. */
-        m.append(" : "+message);
+        m.append(": "+message);
    
         /* Print the contents of the StringBuffer 'm', which contains
            an error message, out on a line. */
@@ -60,6 +67,7 @@ parser code {:
        fatal error which is passed into the method in the object
        'message' and then exit.*/
     public void report_fatal_error(String message, Object info) {
+        valid = false;
         report_error(message, info);
         System.exit(1);
     }
@@ -129,10 +137,19 @@ declaration
   ;
 
 var_declaration
-  ::= type_specifier:t ID:id SEMI
+  ::= type_specifier:t ID:id SEMI:s
       {: RESULT = new SimpleDec(((NameTy)t).row, ((NameTy)t).col, t, id); :}
-  | type_specifier:t ID:id LBRACK NUM:n RBRACK SEMI
+  | type_specifier:t ID:id LBRACK NUM:n RBRACK SEMI:s
       {: RESULT = new ArrayDec(((NameTy)t).row, ((NameTy)t).col, t, id, Integer.parseInt(n)); :}
+  | type_specifier:t ID:id ERROR:bad SEMI:s
+      {:
+        parser.valid = false;
+        System.err.println(
+          "Error in line " + (idleft+1) + ", column " + (idright+1)
+          + ": Syntax error in variable declaration, expected ';' or '[' after identifier '" + id + "'"
+        );
+        RESULT = new SimpleDec(((NameTy)t).row, ((NameTy)t).col, t, id);
+      :}
   ;
 
 
@@ -148,11 +165,16 @@ type_specifier
 fun_declaration
   ::= type_specifier:t ID:id LPAREN params:ps RPAREN compound_stmt:body
       {: RESULT = new FunctionDec(((NameTy)t).row, ((NameTy)t).col, t, id, ps, body); :}
-  ;
+  | type_specifier:t ID:id LPAREN params:ps error compound_stmt:body
+      {:
+        parser.report_error("Syntax error: missing ')' or '}' in function declaration", new Symbol(sym.ID, idleft, idright, id));
+        RESULT = new FunctionDec(((NameTy)t).row, ((NameTy)t).col, t, id, ps, body);
+      :}
+    ;
 
 fun_prototype
   ::= type_specifier:t ID:id LPAREN params:ps RPAREN SEMI:s
-      {: RESULT = new FunctionDec(((NameTy)t).row, ((NameTy)t).col, t, id, ps, new NilExp(((Symbol)s).left, ((Symbol)s).right)); :}
+      {: RESULT = new FunctionDec(((NameTy)t).row, ((NameTy)t).col, t, id, ps, new NilExp(sleft, sright)); :}
   ;
 
 params
@@ -193,49 +215,73 @@ local_declarations
 statement_list
   ::= statement:s statement_list:sts
       {: RESULT = new ExpList(((Absyn)s).row, ((Absyn)s).col, s, sts); :}
-  |
+   |
       {: RESULT = null; :}
   ;
 
 statement
-  ::= expression_stmt:es
-      {: RESULT = es; :}
-  | compound_stmt:cs
-      {: RESULT = cs; :}
-  | selection_stmt:ss
-      {: RESULT = ss; :}
-  | iteration_stmt:is
-      {: RESULT = is; :}
-  | return_stmt:rs
-      {: RESULT = rs; :}
+  ::= expression_stmt:es {: RESULT = es; :}
+   | compound_stmt:cs    {: RESULT = cs; :}
+   | selection_stmt:ss   {: RESULT = ss; :}
+   | iteration_stmt:is   {: RESULT = is; :}
+   | return_stmt:rs      {: RESULT = rs; :}
+   | error SEMI:s
+      {:
+        parser.report_error("Syntax error in statement; skipping to ';'.", new Symbol(sym.SEMI, sleft, sright, s));
+        RESULT = new NilExp(sleft, sright);
+      :}
   ;
 
 
 expression_stmt
-  ::= expression:e SEMI
-      {: RESULT = e; :}
-  | SEMI:s
-      {: RESULT = new NilExp(((Symbol)s).left, ((Symbol)s).right); :}
+  ::= expression:e SEMI:s {: RESULT = e; :}
+   | SEMI:s               {: RESULT = new NilExp(sleft, sright); :}
   ;
 
 selection_stmt
-  ::= IF:i LPAREN expression:test RPAREN statement:thenp
-      {: RESULT = new IfExp(((Symbol)i).left, ((Symbol)i).right, test, thenp, new NilExp(((Symbol)i).left, ((Symbol)i).right)); :}
+  ::= IF:i LPAREN expression:e RPAREN statement:thenp
+      {: RESULT = new IfExp(ileft, iright, e, thenp, new NilExp(ileft, iright)); :}
       %prec IFX
-  | IF:i LPAREN expression:test RPAREN statement:thenp ELSE statement:elsep
-      {: RESULT = new IfExp(((Symbol)i).left, ((Symbol)i).right, test, thenp, elsep); :}
+  | IF:i LPAREN expression:e RPAREN statement:thenp ELSE statement:elsep
+      {: RESULT = new IfExp(ileft, iright, e, thenp, elsep); :}
+  | IF:i LPAREN expression:e error statement:thenp
+      {:
+        parser.report_error("Missing ')' in if statement", new Symbol(sym.IF, ileft, iright));
+        RESULT = new IfExp(ileft, iright, e, thenp, new NilExp(ileft, iright));
+      :}
+      %prec IFX
+  | IF:i LPAREN expression:e error statement:thenp ELSE statement:elsep
+      {:
+        parser.report_error("Missing ')' in if-else statement", new Symbol(sym.IF, ileft, iright));
+        RESULT = new IfExp(ileft, iright, e, thenp, elsep);
+      :}
   ;
 
 iteration_stmt
-  ::= WHILE:w LPAREN expression:test RPAREN statement:body
-      {: RESULT = new WhileExp(wleft, wright, test, body); :}
+  ::= WHILE:w LPAREN expression:e RPAREN statement:body
+      {: RESULT = new WhileExp(wleft, wright, e, body); :}
+  | WHILE:w LPAREN expression:e error statement:body
+      {:
+        parser.report_error("Missing ')' in while statement", new Symbol(sym.WHILE, wleft, wright));
+        RESULT = new WhileExp(wleft, wright, e, body);
+      :}
   ;
   
 return_stmt
-  ::= RETURN:r expression:e SEMI
-      {: RESULT = new ReturnExp(((Symbol)r).left, ((Symbol)r).right, e); :}
-  | RETURN:r SEMI
-      {: RESULT = new ReturnExp(((Symbol)r).left, ((Symbol)r).right, new NilExp(((Symbol)r).left, ((Symbol)r).right)); :}
+  ::= RETURN:r expression:e SEMI:s
+      {: RESULT = new ReturnExp(rleft, rright, e); :}
+  | RETURN:r SEMI:s
+      {: RESULT = new ReturnExp(rleft, rright, new NilExp(sleft, sright)); :}
+  | RETURN:r expression:e error
+      {:
+        parser.report_error("Missing ';' after return statement", new Symbol(sym.RETURN, rleft, rright));
+        RESULT = new ReturnExp(rleft, rright, e);
+      :}
+  | RETURN:r error
+      {:
+        parser.report_error("Missing ';' after return statement", new Symbol(sym.RETURN, rleft, rright));
+        RESULT = new ReturnExp(rleft, rright, new NilExp(rleft, rright));
+      :}
   ;
 
 
@@ -248,7 +294,7 @@ expression
   | expression:e1 AND expression:e2
       {: RESULT = new OpExp(((Absyn)e1).row, ((Absyn)e1).col, e1, OpExp.AND, e2); :}
   | TILDE:t expression:e
-      {: RESULT = new OpExp(((Symbol)t).left, ((Symbol)t).right, null, OpExp.NOT, e); :}
+      {: RESULT = new OpExp(tleft, tright, null, OpExp.NOT, e); :}
 
   | expression:e1 LT expression:e2
       {: RESULT = new OpExp(((Absyn)e1).row, ((Absyn)e1).col, e1, OpExp.LT, e2); :}
@@ -273,7 +319,7 @@ expression
       {: RESULT = new OpExp(((Absyn)e1).row, ((Absyn)e1).col, e1, OpExp.DIV, e2); :}
 
   | MINUS:m expression:e
-      {: RESULT = new OpExp(((Symbol)m).left, ((Symbol)m).right, null, OpExp.UMINUS, e); :}
+      {: RESULT = new OpExp(mleft, mright, null, OpExp.UMINUS, e); :}
       %prec UMINUS
 
   | LPAREN expression:e RPAREN
@@ -286,9 +332,9 @@ expression
   | NUM:n
       {: RESULT = new IntExp(nleft, nright, Integer.parseInt(n)); :}
   | TRUE:t
-      {: RESULT = new BoolExp(((Symbol)t).left, ((Symbol)t).right, true); :}
+      {: RESULT = new BoolExp(tleft, tright, true); :}
   | FALSE:f
-      {: RESULT = new BoolExp(((Symbol)f).left, ((Symbol)f).right, false); :}
+      {: RESULT = new BoolExp(fleft, fright, false); :}
   ;
 
 var

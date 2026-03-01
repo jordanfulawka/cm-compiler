@@ -1,0 +1,23 @@
+/* 2.cm - Lexical and Syntactic Errors: Invalid Characters during variable declarations
+
+Description: This program contains 1 lexical error and 2 syntactic errors detecting invalid characters, invalid variable declarations, and invalid statements.
+
+Expected errors:
+ 1. Lexical error at line 14, col 6: illegal character '$'
+ 2. Error in line 14, column 5: Syntax error in variable declaration, expected ';' or '[' after identifier 'x'
+ 3. Error in line 21, column 11: Syntax error in statement; skipping to ';'.
+
+Expected result: The scanner should pick up on the invalid character and report it. Additionally, the parser should also recognize that
+the variable declaration is invalid and the statement (z = x + ;) is invalid and report it. The rest of the code should be parsed without issues.
+ */
+
+int x$;
+int y;
+int z;
+
+void main(void) {
+  x = 5;
+  y = 10;
+  z = x + ;
+  output(z);
+}
