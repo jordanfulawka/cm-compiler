@@ -25,3 +25,8 @@ For parser with abstract syntax tree:
 ```java -cp /usr/share/java/java-cup-0.11b.jar:/usr/share/java/java-cup-0.11b-runtime.jar:. CM -a <filename>.cm```
 or
 ```make parse FILE=fac.cm FLAGS=-a```
+
+For semantic analyzer:
+```java -cp /usr/share/java/java-cup-0.11b.jar:/usr/share/java/java-cup-0.11b-runtime.jar:. CM -s <filename>.cm```
+or
+```make parse FILE=fac.cm FLAGS=-s```

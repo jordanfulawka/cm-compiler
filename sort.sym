@@ -1,0 +1,41 @@
+Entering the global scope:
+  Entering the scope for function minloc:
+    Entering a new block:
+      Entering a new block:
+      Leaving the block
+        (empty)
+    Leaving the block
+      (empty)
+  Leaving the function scope
+    a: int[0]
+    high: int
+    i: int
+    k: int
+    low: int
+    x: int
+  Entering the scope for function sort:
+    Entering a new block:
+    Leaving the block
+      t: int
+  Leaving the function scope
+    a: int[0]
+    high: int
+    i: int
+    k: int
+    low: int
+  Entering the scope for function main:
+    Entering a new block:
+    Leaving the block
+      (empty)
+    Entering a new block:
+    Leaving the block
+      (empty)
+  Leaving the function scope
+    i: int
+Leaving the global scope
+  input: int ()
+  main: void ()
+  minloc: int (int[], int, int)
+  output: void (int)
+  sort: void (int[], int, int)
+  x: int[10]
