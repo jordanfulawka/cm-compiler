@@ -11,6 +11,7 @@ public class SemanticAnalyzer implements AbsynVisitor {
   private FunctionDec currentFunction = null;
   private boolean showTable = false;
   private boolean errorPass = true;
+  private boolean foundMain = false;
 
   public void setShowTable(boolean show) {
     this.showTable = show;
@@ -29,7 +30,7 @@ public class SemanticAnalyzer implements AbsynVisitor {
     // Check for duplicate in the same scope
     if (!list.isEmpty() && list.get(0).level == level) {
         error(def.row, def.col, "variable '" + name + "' is already declared in this scope");
-        return; // optional: skip inserting duplicate
+        return;
     }
 
     list.add(0, new NodeType(name, def, level));
@@ -65,10 +66,10 @@ public class SemanticAnalyzer implements AbsynVisitor {
   }
 
   // helper for printing function calls
-  private String formatFunctionSignature(FunctionDec f) {
+  private String formatFunctionSignature(FunctionDec funcDec) {
     StringBuilder sb = new StringBuilder();
-    sb.append(f.func).append(": ").append(typeName(getType(f))).append(" (");
-    VarDecList params = f.params;
+    sb.append(funcDec.func).append(": ").append(typeName(getType(funcDec))).append(" (");
+    VarDecList params = funcDec.params;
     while (params != null) {
         sb.append(typeName(getType(params.head)));
         params = params.tail;
@@ -79,15 +80,15 @@ public class SemanticAnalyzer implements AbsynVisitor {
   }
 
   // helper to check type
-  private int getType(Dec d) {
-    if (d instanceof SimpleDec)
-      return ((SimpleDec)d).typ.typ;
+  private int getType(Dec dec) {
+    if (dec instanceof SimpleDec)
+      return ((SimpleDec)dec).typ.typ;
 
-    if (d instanceof ArrayDec)
-      return ((ArrayDec)d).typ.typ;
+    if (dec instanceof ArrayDec)
+      return ((ArrayDec)dec).typ.typ;
 
-    if (d instanceof FunctionDec)
-      return ((FunctionDec)d).result.typ;
+    if (dec instanceof FunctionDec)
+      return ((FunctionDec)dec).result.typ;
 
     return NameTy.VOID;
   }
@@ -103,6 +104,7 @@ public class SemanticAnalyzer implements AbsynVisitor {
   // main entry point for the semantic analyzer 
  public void analyze(DecList program, int level, boolean show) {
     hasError = false;
+    foundMain = false;
 
     // add built-in functions
     insert("input", new FunctionDec(0, 0, new NameTy(0, 0, NameTy.INT), "input", null, new NilExp(0, 0)), level);
@@ -114,6 +116,11 @@ public class SemanticAnalyzer implements AbsynVisitor {
     this.showTable = false;
     errorPass = true;
     if (program != null) program.accept(this, level);
+
+    if (!foundMain) {
+      System.err.println("Error: program must contain a main function");
+      hasError = true;
+    }
 
     // print the tree strucutre
     if (show) {
@@ -128,111 +135,147 @@ public class SemanticAnalyzer implements AbsynVisitor {
   }
 
   // lists
-  public void visit(DecList l, int level) {
-    for (DecList c = l; c != null; c = c.tail) {
-      if (c.head != null) {
-        c.head.accept(this, level);
+  public void visit(DecList list, int level) {
+    for (DecList curr = list; curr != null; curr = curr.tail) {
+      if (curr.head != null) {
+
+        // if found main is true 
+        if (foundMain && curr.head instanceof FunctionDec) {
+          FunctionDec funcDec = (FunctionDec) curr.head;
+          error(funcDec.row, funcDec.col, "main function must be the last function in the file");
+        }
+
+        curr.head.accept(this, level);
       }
     }
   }
 
-  public void visit(VarDecList l, int level) {
-    for (VarDecList c = l; c != null; c = c.tail) {
-      if (c.head != null) {
-        c.head.accept(this, level);
+  public void visit(VarDecList list, int level) {
+    for (VarDecList curr = list; curr != null; curr = curr.tail) {
+      if (curr.head != null) {
+        curr.head.accept(this, level);
       }
     }
   }
 
-  public void visit(ExpList l, int level) {
-    for (ExpList c = l; c != null; c = c.tail) {
-      if (c.head != null) {
-        c.head.accept(this, level);
+  public void visit(ExpList list, int level) {
+    for (ExpList curr = list; curr != null; curr = curr.tail) {
+      if (curr.head != null) {
+        curr.head.accept(this, level);
       }
     }
   }
 
   //types
-  public void visit(NameTy t, int level) {}
+  public void visit(NameTy type, int level) {}
 
   //variables
-  public void visit(SimpleVar v, int level) {
-    if (lookup(v.name) == null) {
-      error(v.row, v.col, "Undefined variable '" + v.name + "'");
+  public void visit(SimpleVar var, int level) {
+    if (lookup(var.name) == null) {
+      error(var.row, var.col, "Undefined variable '" + var.name + "'");
     }
   }
-  public void visit(IndexVar v, int level) {
-    if (v.index != null) {
-        v.index.accept(this, level + 1);
+  public void visit(IndexVar var, int level) {
+    if (var.index != null) {
+        var.index.accept(this, level + 1);
 
         // check type of the index
-        int indexType = getType(v.index.dtype);
+        int indexType = getType(var.index.dtype);
         if (indexType != NameTy.INT) {
-            error(v.index.row, v.index.col,
+            error(var.index.row, var.index.col,
                   "Array index must be of type int, got " + typeName(indexType));
         }
     }
 
-    NodeType nt = lookup(v.name);
-    if (nt == null) {
-        error(v.row, v.col, "Undefined variable '" + v.name + "'");
-    } else if (!(nt.def instanceof ArrayDec)) {
-        error(v.row, v.col, "'" + v.name + "' is not an array");
+    NodeType varType = lookup(var.name);
+    if (varType == null) {
+        error(var.row, var.col, "Undefined variable '" + var.name + "'");
+    } else if (!(varType.def instanceof ArrayDec)) {
+        error(var.row, var.col, "'" + var.name + "' is not an array");
     }
   }
 
   // expressions
-  public void visit(NilExp e, int level) {
-    e.dtype = new SimpleDec(0, 0, new NameTy(0, 0, NameTy.VOID),"");
+  public void visit(NilExp exp, int level) {
+    exp.dtype = new SimpleDec(0, 0, new NameTy(0, 0, NameTy.VOID),"");
   }
 
-  public void visit(IntExp e, int level) {
-    e.dtype = new SimpleDec(0, 0, new NameTy(0, 0, NameTy.INT), "");
+  public void visit(IntExp exp, int level) {
+    exp.dtype = new SimpleDec(0, 0, new NameTy(0, 0, NameTy.INT), "");
   }
 
-  public void visit(BoolExp e, int level) {
-    e.dtype = new SimpleDec(0, 0, new NameTy(0, 0, NameTy.BOOL), "");
+  public void visit(BoolExp exp, int level) {
+    exp.dtype = new SimpleDec(0, 0, new NameTy(0, 0, NameTy.BOOL), "");
   }
   
   // variable expression visitor
-  public void visit(VarExp e, int level) {
-    if (e.variable != null) e.variable.accept(this, level+1);
-    if (e.variable instanceof SimpleVar) {
-      NodeType nt = lookup(((SimpleVar)e.variable).name);
-      e.dtype = (nt != null) ? nt.def : new SimpleDec(0,0, new NameTy(0,0,NameTy.INT), "");
-    } else if (e.variable instanceof IndexVar) {
-      NodeType nt = lookup(((IndexVar)e.variable).name);
-      if (nt != null && nt.def instanceof ArrayDec)
-        e.dtype = new SimpleDec(0,0, new NameTy(0,0, ((ArrayDec)nt.def).typ.typ), "");
-      else
-        e.dtype = (nt != null) ? nt.def : new SimpleDec(0,0, new NameTy(0,0,NameTy.INT), "");
+  public void visit(VarExp exp, int level) {
+    if (exp.variable != null)
+        exp.variable.accept(this, level + 1);
+
+    if (exp.variable instanceof SimpleVar) {
+        NodeType expVarType = lookup(((SimpleVar)exp.variable).name);
+
+        if (expVarType != null) {
+            exp.dtype = expVarType.def;
+        } else {
+            // fallback inference
+            if (currentFunction != null && getType(currentFunction) == NameTy.VOID)
+                exp.dtype = new SimpleDec(0,0,new NameTy(0,0,NameTy.VOID),"");
+            else
+                exp.dtype = new SimpleDec(0,0,new NameTy(0,0,NameTy.INT),"");
+        }
+    }
+
+    else if (exp.variable instanceof IndexVar) {
+        NodeType expVarType = lookup(((IndexVar)exp.variable).name);
+
+        if (expVarType != null && expVarType.def instanceof ArrayDec) {
+            exp.dtype = new SimpleDec(
+                0,0,
+                new NameTy(0,0,((ArrayDec)expVarType.def).typ.typ),
+                ""
+            );
+        } else if (expVarType != null) {
+            exp.dtype = expVarType.def;
+        } else {
+            exp.dtype = new SimpleDec(0,0,new NameTy(0,0,NameTy.INT),"");
+        }
     }
   }
 
   // call expression visitor
-  public void visit(CallExp e, int level) {
-    if (e.args != null)
-        e.args.accept(this, level + 1);
+  public void visit(CallExp exp, int level) {
+    if (exp.args != null)
+        exp.args.accept(this, level + 1);
 
-    NodeType nt = lookup(e.func);
+    NodeType funcType = lookup(exp.func);
 
-    if (nt == null || !(nt.def instanceof FunctionDec)) {
-        error(e.row, e.col, "Undefined function '" + e.func + "'");
-        e.dtype = new SimpleDec(0,0,new NameTy(0,0,NameTy.INT),"");
-        return;
+    if (funcType == null || !(funcType.def instanceof FunctionDec)) {
+      error(exp.row, exp.col, "Undefined function '" + exp.func + "'");
+
+      // fallback type inference
+      if (currentFunction != null)
+          exp.dtype = new SimpleDec(0,0,
+              new NameTy(0,0,getType(currentFunction)), "");
+      else
+          exp.dtype = new SimpleDec(0,0,
+              new NameTy(0,0,NameTy.INT), "");
+
+      return;
     }
 
-    FunctionDec f = (FunctionDec) nt.def;
+    FunctionDec fDec = (FunctionDec) funcType.def;
 
     // print the fucntion signature
     if (showTable) {
         indent(level);
-        System.out.println(formatFunctionSignature(f));
+        System.out.println(formatFunctionSignature(fDec));
     }
 
     // type check arguments
-    VarDecList params = f.params;
-    ExpList args = e.args;
+    VarDecList params = fDec.params;
+    ExpList args = exp.args;
 
     while (params != null && args != null) {
         Dec paramDec = params.head;
@@ -243,7 +286,7 @@ public class SemanticAnalyzer implements AbsynVisitor {
 
         if (paramType != argType) {
             error(argExp.row, argExp.col,
-                  "Type mismatch in argument for function '" + e.func + "'");
+                  "Type mismatch in argument for function '" + exp.func + "'");
         }
 
         params = params.tail;
@@ -251,186 +294,201 @@ public class SemanticAnalyzer implements AbsynVisitor {
     }
 
     if (params != null || args != null) {
-        error(e.row, e.col,
-              "Incorrect number of arguments in call to '" + e.func + "'");
+        error(exp.row, exp.col,
+              "Incorrect number of arguments in call to '" + exp.func + "'");
     }
 
-    e.dtype = f;
+    exp.dtype = fDec;
   }
 
   // op expression visitor
-  public void visit(OpExp e, int level) {
-    if (e.left != null) e.left.accept(this, level+1);
-    if (e.right != null) e.right.accept(this, level+1);
+  public void visit(OpExp exp, int level) {
+    if (exp.left != null) exp.left.accept(this, level+1);
+    if (exp.right != null) exp.right.accept(this, level+1);
 
-    int leftType = (e.left != null) ? getType(e.left.dtype) : NameTy.VOID;
-    int rightType = (e.right != null) ? getType(e.right.dtype) : NameTy.VOID;
+    int leftType = (exp.left != null) ? getType(exp.left.dtype) : NameTy.VOID;
+    int rightType = (exp.right != null) ? getType(exp.right.dtype) : NameTy.VOID;
 
-    switch (e.op) {
+    switch (exp.op) {
       case OpExp.PLUS: case OpExp.MINUS: case OpExp.MUL: case OpExp.DIV: case OpExp.UMINUS:
-        if ((e.left != null && leftType != NameTy.INT) ||
-            (e.right != null && rightType != NameTy.INT)) {
-            error(e.row, e.col, "Operator '+' requires int operands");
+        if ((exp.left != null && leftType != NameTy.INT) ||
+            (exp.right != null && rightType != NameTy.INT)) {
+            error(exp.row, exp.col, "Arithmetic operators require int operands");
         }
-        e.dtype = new SimpleDec(0,0, new NameTy(0,0,NameTy.INT), "");
+        exp.dtype = new SimpleDec(0,0, new NameTy(0,0,NameTy.INT), "");
         break;
 
       case OpExp.LT: case OpExp.LE: case OpExp.GT: case OpExp.GE:
       case OpExp.EQ: case OpExp.NE: case OpExp.AND: case OpExp.OR:
-        if ((e.left != null && leftType != NameTy.INT && leftType != NameTy.BOOL) ||
-            (e.right != null && rightType != NameTy.INT && rightType != NameTy.BOOL)) {
-            error(e.row, e.col, "Operator requires int or bool operands");
+        if ((exp.left != null && leftType != NameTy.INT && leftType != NameTy.BOOL) ||
+            (exp.right != null && rightType != NameTy.INT && rightType != NameTy.BOOL)) {
+            error(exp.row, exp.col, "Operator requires int or bool operands");
         }
-        e.dtype = new SimpleDec(0,0, new NameTy(0,0,NameTy.BOOL), "");
+        exp.dtype = new SimpleDec(0,0, new NameTy(0,0,NameTy.BOOL), "");
         break;
 
       case OpExp.NOT:
         if (leftType != NameTy.BOOL) {
-            error(e.row, e.col, "Operator '!' requires a bool operand");
+            error(exp.row, exp.col, "Operator '!' requires a bool operand");
         }
-        e.dtype = new SimpleDec(0,0, new NameTy(0,0,NameTy.BOOL), "");
+        exp.dtype = new SimpleDec(0,0, new NameTy(0,0,NameTy.BOOL), "");
         break;
 
       default:
-        e.dtype = new SimpleDec(0,0, new NameTy(0,0,NameTy.INT), "");
+        exp.dtype = new SimpleDec(0,0, new NameTy(0,0,NameTy.INT), "");
     }
   }
 
   // assignment expression visitor
-  public void visit(AssignExp e, int level) {
-    e.lhs.accept(this, level);
-    e.rhs.accept(this, level);
+  public void visit(AssignExp exp, int level) {
+    exp.lhs.accept(this, level);
+    exp.rhs.accept(this, level);
 
-    int lhsType = getType(e.lhs.dtype);
-    int rhsType = getType(e.rhs.dtype);
+    // stop if lhs variable is undefined
+    if (exp.lhs instanceof VarExp) {
+        VarExp var = (VarExp)exp.lhs;
+
+        if (var.variable instanceof SimpleVar) {
+            if (lookup(((SimpleVar)var.variable).name) == null)
+                return;
+        }
+    }
+
+    int lhsType = getType(exp.lhs.dtype);
+    int rhsType = getType(exp.rhs.dtype);
 
     if (rhsType == NameTy.VOID || lhsType == NameTy.VOID) {
-        error(e.rhs.row, e.rhs.col, "Cannot assign a void value");
+        error(exp.rhs.row, exp.rhs.col, "Cannot assign a void value");
     }
 
     if (lhsType != rhsType) {
-      error(e.row, e.col, "Type mismatch in assignment");
+        error(exp.row, exp.col, "Type mismatch in assignment");
     }
 
-    e.dtype = e.lhs.dtype;
+    exp.dtype = exp.lhs.dtype;
   }
 
   // if expression visitor
-  public void visit(IfExp e, int level) {
+  public void visit(IfExp exp, int level) {
     level++;
     if (showTable) { indent(level); System.out.println("Entering a new IF block:"); }
-    if (e.e != null) {
-      e.e.accept(this, level+1);
-      if (getType(e.e.dtype) == NameTy.VOID) {
-        error(e.e.row, e.e.col, "Cannot use void value as if condition");
+    if (exp.e != null) {
+      exp.e.accept(this, level+1);
+      int condType = getType(exp.e.dtype);
+      if (condType != NameTy.BOOL && condType != NameTy.INT) {
+          error(exp.e.row, exp.e.col, "If condition must be bool or int");
       }
     }
-    if (e.thenpart != null) e.thenpart.accept(this, level+1);
-    if (e.elsepart != null) e.elsepart.accept(this, level+1);
-    e.dtype = new SimpleDec(0,0, new NameTy(0,0,NameTy.VOID), "");
+    if (exp.thenpart != null) exp.thenpart.accept(this, level+1);
+    if (exp.elsepart != null) exp.elsepart.accept(this, level+1);
+    exp.dtype = new SimpleDec(0,0, new NameTy(0,0,NameTy.VOID), "");
     if (showTable) { indent(level); System.out.println("Leaving the IF block"); }
   }
 
   // while expression visitor
-  public void visit(WhileExp e, int level) {
+  public void visit(WhileExp exp, int level) {
     level++;
     if (showTable) { indent(level); System.out.println("Entering a new WHILE block:"); }
-    if (e.e != null) e.e.accept(this, level+1);
-    if (e.body != null) e.body.accept(this, level+1);
-    e.dtype = new SimpleDec(0,0, new NameTy(0,0,NameTy.VOID), "");
+    if (exp.e != null) exp.e.accept(this, level+1);
+    if (exp.body != null) exp.body.accept(this, level+1);
+    exp.dtype = new SimpleDec(0,0, new NameTy(0,0,NameTy.VOID), "");
     if (showTable) { indent(level); System.out.println("Leaving the WHILE block"); }
   }
 
   // return expression visitor
-  public void visit(ReturnExp e, int level) {
-    if (e.exp != null)
-      e.exp.accept(this, level);
+  public void visit(ReturnExp exp, int level) {
+    if (exp.exp != null)
+      exp.exp.accept(this, level);
 
-    if (currentFunction != null && e.exp != null) {
+    if (currentFunction != null && exp.exp != null) {
       int expected = getType(currentFunction);
-      int actual = getType(e.exp.dtype);
+      int actual = getType(exp.exp.dtype);
 
       if (expected != actual)
-        error(e.row, e.col, "Return type mismatch");
+        error(exp.row, exp.col, "Return type mismatch");
     }
   }
 
   // compound expression visitor
-  public void visit(CompoundExp e, int level) {
-    if (e.decs != null) e.decs.accept(this, level);
-    if (e.exps != null) e.exps.accept(this, level);
+  public void visit(CompoundExp exp, int level) {
+    if (exp.decs != null) exp.decs.accept(this, level);
+    if (exp.exps != null) exp.exps.accept(this, level);
     delete(level);
-    e.dtype = new SimpleDec(0,0, new NameTy(0,0,NameTy.VOID), "");
+    exp.dtype = new SimpleDec(0,0, new NameTy(0,0,NameTy.VOID), "");
   }
 
   // function dec visitor
-  public void visit(FunctionDec d, int level) {
+  public void visit(FunctionDec funcDec, int level) {
+    // check for main function
+    if (funcDec.func.equals("main")) {
+        foundMain = true;
+    }
     if (!showTable) { // only insert in first pass
       if (!(d.body instanceof NilExp)) {
         insert(d.func, d, level);
       }
     }
 
-    if (d.body instanceof NilExp) return;
+    if (funcDec.body instanceof NilExp) return;
 
     level++;
     if (showTable) {
       indent(level);
-      System.out.println("Entering scope for function " + d.func);
+      System.out.println("Entering scope for function " + funcDec.func);
     }
 
-    if (d.params != null)
-        for (VarDecList c = d.params; c != null; c = c.tail)
-            if (c.head != null) c.head.accept(this, level);
+    if (funcDec.params != null)
+        for (VarDecList decList = funcDec.params; decList != null; decList = decList.tail)
+            if (decList.head != null) decList.head.accept(this, level);
 
-    FunctionDec prev = currentFunction;
-    currentFunction = d;
+    FunctionDec prevFunc = currentFunction;
+    currentFunction = funcDec;
 
-    if (d.body instanceof CompoundExp) {
-        CompoundExp body = (CompoundExp) d.body;
+    if (funcDec.body instanceof CompoundExp) {
+        CompoundExp body = (CompoundExp) funcDec.body;
         if (body.decs != null) body.decs.accept(this, level);
         if (body.exps != null) body.exps.accept(this, level);
     } else {
-        d.body.accept(this, level);
+        funcDec.body.accept(this, level);
     }
 
-    currentFunction = prev;
+    currentFunction = prevFunc;
 
     if (showTable) {
         indent(level);
-        System.out.println("Leaving scope for function " + d.func);
+        System.out.println("Leaving scope for function " + funcDec.func);
     }
 
     if (!showTable) delete(level); // only delete after first pass
   }
 
   // simple declaration visitor
-  public void visit(SimpleDec d, int level) {
-    if (d.typ.typ == NameTy.VOID) {
-      error(d.row, d.col, "Variable '" + d.name + "' cannot be void");
-      d.typ = new NameTy(d.row, d.col, NameTy.INT);
+  public void visit(SimpleDec dec, int level) {
+    if (dec.typ.typ == NameTy.VOID) {
+      error(dec.row, dec.col, "Variable '" + dec.name + "' cannot be void");
+      dec.typ = new NameTy(dec.row, dec.col, NameTy.INT);
     }
-    insert(d.name, d, level);
+    insert(dec.name, dec, level);
     if (showTable) {
       indent(level);
-      System.out.println(typeName(getType(d)) + " " +  d.name);
+      System.out.println(typeName(getType(dec)) + " " +  dec.name);
     }
   }
 
   // array declaration visitor
-  public void visit(ArrayDec d, int level) {
-    if (d.typ.typ == NameTy.VOID) {
-      error(d.row, d.col, "Array '" + d.name + "' cannot be void");
-      d.typ = new NameTy(d.row, d.col, NameTy.INT);
+  public void visit(ArrayDec dec, int level) {
+    if (dec.typ.typ == NameTy.VOID) {
+      error(dec.row, dec.col, "Array '" + dec.name + "' cannot be void");
+      dec.typ = new NameTy(dec.row, dec.col, NameTy.INT);
     }
-    insert(d.name, d, level);
+    insert(dec.name, dec, level);
 
     if (showTable) {
       indent(level);
 
-      int length = d.size;
+      int length = dec.size;
 
-      System.out.println(typeName(getType(d)) + " " + d.name + "[" + length + "]");
+      System.out.println(typeName(getType(dec)) + " " + dec.name + "[" + length + "]");
     }
   }
 }

@@ -2,6 +2,13 @@ void foo(void);
 
 void main(void) {
   int x;
+  y = 10;
   if( x ) output(foo());
   if(foo()) output(x, foo());
+}
+
+int test(int x) {
+  x = x + 1;
+
+  return x;
 }
