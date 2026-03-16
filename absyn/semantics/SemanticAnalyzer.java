@@ -11,6 +11,7 @@ public class SemanticAnalyzer implements AbsynVisitor {
   private FunctionDec currentFunction = null;
   private boolean showTable = false;
   private boolean errorPass = true;
+  private boolean foundMain = false;
 
   public void setShowTable(boolean show) {
     this.showTable = show;
@@ -115,6 +116,11 @@ public class SemanticAnalyzer implements AbsynVisitor {
     errorPass = true;
     if (program != null) program.accept(this, level);
 
+    if (!foundMain) {
+      System.err.println("Error: program must contain a main function");
+      hasError = true;
+    }
+
     // print the tree strucutre
     if (show) {
         this.showTable = true;
@@ -196,16 +202,37 @@ public class SemanticAnalyzer implements AbsynVisitor {
   
   // variable expression visitor
   public void visit(VarExp e, int level) {
-    if (e.variable != null) e.variable.accept(this, level+1);
+    if (e.variable != null)
+        e.variable.accept(this, level + 1);
+
     if (e.variable instanceof SimpleVar) {
-      NodeType nt = lookup(((SimpleVar)e.variable).name);
-      e.dtype = (nt != null) ? nt.def : new SimpleDec(0,0, new NameTy(0,0,NameTy.INT), "");
-    } else if (e.variable instanceof IndexVar) {
-      NodeType nt = lookup(((IndexVar)e.variable).name);
-      if (nt != null && nt.def instanceof ArrayDec)
-        e.dtype = new SimpleDec(0,0, new NameTy(0,0, ((ArrayDec)nt.def).typ.typ), "");
-      else
-        e.dtype = (nt != null) ? nt.def : new SimpleDec(0,0, new NameTy(0,0,NameTy.INT), "");
+        NodeType nt = lookup(((SimpleVar)e.variable).name);
+
+        if (nt != null) {
+            e.dtype = nt.def;
+        } else {
+            // fallback inference
+            if (currentFunction != null && getType(currentFunction) == NameTy.VOID)
+                e.dtype = new SimpleDec(0,0,new NameTy(0,0,NameTy.VOID),"");
+            else
+                e.dtype = new SimpleDec(0,0,new NameTy(0,0,NameTy.INT),"");
+        }
+    }
+
+    else if (e.variable instanceof IndexVar) {
+        NodeType nt = lookup(((IndexVar)e.variable).name);
+
+        if (nt != null && nt.def instanceof ArrayDec) {
+            e.dtype = new SimpleDec(
+                0,0,
+                new NameTy(0,0,((ArrayDec)nt.def).typ.typ),
+                ""
+            );
+        } else if (nt != null) {
+            e.dtype = nt.def;
+        } else {
+            e.dtype = new SimpleDec(0,0,new NameTy(0,0,NameTy.INT),"");
+        }
     }
   }
 
@@ -217,9 +244,17 @@ public class SemanticAnalyzer implements AbsynVisitor {
     NodeType nt = lookup(e.func);
 
     if (nt == null || !(nt.def instanceof FunctionDec)) {
-        error(e.row, e.col, "Undefined function '" + e.func + "'");
-        e.dtype = new SimpleDec(0,0,new NameTy(0,0,NameTy.INT),"");
-        return;
+      error(e.row, e.col, "Undefined function '" + e.func + "'");
+
+      // fallback type inference
+      if (currentFunction != null)
+          e.dtype = new SimpleDec(0,0,
+              new NameTy(0,0,getType(currentFunction)), "");
+      else
+          e.dtype = new SimpleDec(0,0,
+              new NameTy(0,0,NameTy.INT), "");
+
+      return;
     }
 
     FunctionDec f = (FunctionDec) nt.def;
@@ -270,7 +305,7 @@ public class SemanticAnalyzer implements AbsynVisitor {
       case OpExp.PLUS: case OpExp.MINUS: case OpExp.MUL: case OpExp.DIV: case OpExp.UMINUS:
         if ((e.left != null && leftType != NameTy.INT) ||
             (e.right != null && rightType != NameTy.INT)) {
-            error(e.row, e.col, "Operator '+' requires int operands");
+            error(e.row, e.col, "Arithmetic operators require int operands");
         }
         e.dtype = new SimpleDec(0,0, new NameTy(0,0,NameTy.INT), "");
         break;
@@ -301,6 +336,16 @@ public class SemanticAnalyzer implements AbsynVisitor {
     e.lhs.accept(this, level);
     e.rhs.accept(this, level);
 
+    // stop if lhs variable is undefined
+    if (e.lhs instanceof VarExp) {
+        VarExp v = (VarExp)e.lhs;
+
+        if (v.variable instanceof SimpleVar) {
+            if (lookup(((SimpleVar)v.variable).name) == null)
+                return;
+        }
+    }
+
     int lhsType = getType(e.lhs.dtype);
     int rhsType = getType(e.rhs.dtype);
 
@@ -309,7 +354,7 @@ public class SemanticAnalyzer implements AbsynVisitor {
     }
 
     if (lhsType != rhsType) {
-      error(e.row, e.col, "Type mismatch in assignment");
+        error(e.row, e.col, "Type mismatch in assignment");
     }
 
     e.dtype = e.lhs.dtype;
@@ -365,6 +410,10 @@ public class SemanticAnalyzer implements AbsynVisitor {
 
   // function dec visitor
   public void visit(FunctionDec d, int level) {
+    // check for main function
+    if (d.func.equals("main")) {
+        foundMain = true;
+    }
     if (!showTable) { // only insert in first pass
         insert(d.func, d, level);
     }
