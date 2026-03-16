@@ -104,6 +104,7 @@ public class SemanticAnalyzer implements AbsynVisitor {
   // main entry point for the semantic analyzer 
  public void analyze(DecList program, int level, boolean show) {
     hasError = false;
+    foundMain = false;
 
     // add built-in functions
     insert("input", new FunctionDec(0, 0, new NameTy(0, 0, NameTy.INT), "input", null, new NilExp(0, 0)), level);
@@ -366,8 +367,9 @@ public class SemanticAnalyzer implements AbsynVisitor {
     if (showTable) { indent(level); System.out.println("Entering a new IF block:"); }
     if (e.e != null) {
       e.e.accept(this, level+1);
-      if (getType(e.e.dtype) == NameTy.VOID) {
-        error(e.e.row, e.e.col, "Cannot use void value as if condition");
+      int condType = getType(e.e.dtype);
+      if (condType != NameTy.BOOL && condType != NameTy.INT) {
+          error(e.e.row, e.e.col, "If condition must be bool or int");
       }
     }
     if (e.thenpart != null) e.thenpart.accept(this, level+1);
