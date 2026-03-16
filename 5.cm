@@ -1,61 +1,48 @@
-/* 5.cm - Many Errors Test: Many Lexical and Syntactic Errors
+/* 5.cm - Stress Test: Many Semantic Errors
 
-Description: This program contains numerous lexical and syntactic errors to test the parser's error handling capabilities.
-This is a stress test of all of the different aspects of our error handling and recovery implementations.
+Description: This program is a stress test containing many semantic errors of
+all different kinds. We are testing that the semantic analyzer recovers from
+each error and continues to report all subsequent errors.
 
-Lexical Errors:
-    1. Lexical error at line 28, col 6: illegal character '%'
-    2. Lexical error at line 29, col 6: illegal character '?'
-    3. Lexical error at line 30, col 6: illegal character ':'
-    4. Lexical error at line 31, col 6: illegal character '^'
-    5. Lexical error at line 32, col 6: illegal character '`'
-Syntactic Errors:
-    1. Error in line 28, column 5: Syntax error in variable declaration, expected ';' or '[' after identifier 'a'
-    2. Error in line 29, column 5: Syntax error in variable declaration, expected ';' or '[' after identifier 'c'
-    3. Error in line 30, column 5: Syntax error in variable declaration, expected ';' or '[' after identifier 'd'
-    4. Error in line 31, column 5: Syntax error in variable declaration, expected ';' or '[' after identifier 'f'
-    5. Error in line 32, column 5: Syntax error in variable declaration, expected ';' or '[' after identifier 'g'
-    6. Error in line 38, column 8: Syntax error in statement; skipping to ';'.
-    7. Error in line 39, column 3: Missing ')' in if-else statement
-    8. Error in line 45, column 3: Missing ')' in while statement
-    9. Error in line 49, column 3: Missing ';' after return statement
-    10. Error in line 52, column 6: Syntax error: missing ')' or '}' in function declaration
+Expected errors:
+  1. Array 'data' cannot be void (line 18)
+  2. Variable 'x' is already declared in this scope (line 25)
+  3. Undefined variable 'undeclaredVar' (line 27)
+  4. Type mismatch in assignment: assigning bool to int (line 28)
+  5. Undefined function 'mystery' (line 29)
+  6. Return type mismatch: int function returning bool (line 30)
+  7. Type mismatch in argument for function 'process' (line 37)
+  8. Incorrect number of arguments in call to 'process' (line 38)
+  9. Variable 'badVar' cannot be void (line 42)
+  10. Undefined variable 'ghost' used in expression (line 45)
 
-Expected Result: The scanner and parser should report all of the errors and continue parsing the rest of the code.
-It should contain 5 lexical errors and 10 syntactic errors in total. 
+Expected result: The compiler should parse successfully and report all
+semantic errors, demonstrating full error recovery throughout the program.
 */
 
-int a%b;
-int c?;
-int d:e;
-int f^;
-int g`;
+void data[5];
 
-int x;
-
-void main(void) {
-  x = 1
-  int y;
-  if (x > 0 {
-    y = x + 1;
-  } else {
-    y = 0;
-  }
-
-  while (y > 0 {
-    y = y - 1;
-  }
-
-  return y
+int process(int a, int b) {
+  return a + b;
 }
 
-void broken(void) 
-  int z;
-  z = ;
-  output(z);
+int brokenFunc(void) {
+  int x;
+  int x;
+  int result;
+  result = undeclaredVar + 1;
+  result = true;
+  result = mystery(result);
+  return false;
 }
-void another(void) {
-  int w;
-  w = 1;
-  output(w);
+
+int main(void) {
+  int a;
+  int b;
+  void badVar;
+  a = 1;
+  b = ghost + a;
+  a = process(true, b);
+  b = process(1);
+  return 0;
 }

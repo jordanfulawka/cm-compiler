@@ -366,7 +366,9 @@ public class SemanticAnalyzer implements AbsynVisitor {
   // function dec visitor
   public void visit(FunctionDec d, int level) {
     if (!showTable) { // only insert in first pass
+      if (!(d.body instanceof NilExp)) {
         insert(d.func, d, level);
+      }
     }
 
     if (d.body instanceof NilExp) return;
