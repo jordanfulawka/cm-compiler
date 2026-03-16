@@ -1,8 +1,17 @@
 void main(void) {
   int x;
-  x = ;
-  while (x > 1 {
+  int arr[3];
+  bool notNum;
+
+  x = 2;
+
+  notNum = true;
+
+  arr[notNum] = 8;
+
+  while (x > 1) {
     x = x - 1;
   }
-  output(x)
+
+  output(x);
 }
