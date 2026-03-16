@@ -27,7 +27,7 @@ class CM {
       DecList result = (DecList)(p.parse().value);
 
       if (!parser.valid) {
-        System.out.println("Parse completed with errors");
+        System.err.println("Parsing failed with errors.");
         return;
       }
 
@@ -37,24 +37,39 @@ class CM {
       String baseName = filename;
       if (baseName.endsWith(".cm"))
         baseName = baseName.substring(0, baseName.length() - 3);
+      absyn.semantics.SemanticAnalyzer analyzer = new absyn.semantics.SemanticAnalyzer();
+      analyzer.analyze(result, 0, false);
+
+      if (absyn.semantics.SemanticAnalyzer.hasError) {
+        System.err.println("Semantic analysis failed with errors");
+        return;
+      }
+
+      System.out.println("Semantic analysis OK");
+
 
       // Write abstract syntax tree when -a
       if (SHOW_TREE && result != null) {
+        String absFile = baseName + ".abs";
+        PrintStream savedOut = System.out;
+        System.setOut(new PrintStream(new FileOutputStream(absFile)));
         ShowTreeVisitor visitor = new ShowTreeVisitor();
         result.accept(visitor, 0);
+        System.out.flush();
+        System.setOut(savedOut);
+        System.out.println("Syntax tree saved to " + absFile);
       }
 
-      // Semantic analysis
-      absyn.semantics.SemanticAnalyzer analyzer = new absyn.semantics.SemanticAnalyzer();
-      analyzer.setShowTable(SHOW_SYMTAB);
-      analyzer.analyze(result, 0, SHOW_SYMTAB);
-
-      if (absyn.semantics.SemanticAnalyzer.hasError)
-        System.out.println("Semantic analysis completed with errors");
-      else
-        System.out.println("Semantic analysis OK");
-
-    } catch (Exception e) {
+      if (SHOW_SYMTAB && result != null) {
+        String symFile = baseName + ".sym";
+        PrintStream savedOut = System.out;
+        System.setOut(new PrintStream(new FileOutputStream(symFile)));
+        analyzer.analyze(result, 0, true);
+        System.out.flush();
+        System.setOut(savedOut);
+        System.out.println("Symbol table saved to " + symFile);
+      }
+} catch (Exception e) {
       e.printStackTrace();
     }
   }

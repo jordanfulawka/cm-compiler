@@ -1,21 +1,26 @@
-/* 3.cm - Syntactic Errors: Missing Semicolons
+/* 3.cm - Semantic Errors: Type Mismatches
 
-Description: This sample program contains 3 syntax errors due to missing semicolons. We are testing how the parser recovers from these missing semicolon errors
+Description: This program contains 2 semantic errors involving type mismatches.
+We are testing that the semantic analyzer correctly catches assignments between
+incompatible types and a return type mismatch in a function.
 
 Expected errors:
-1. Error in line 14, column 5: Syntax error in variable declaration, expected ';' or '[' after identifier 'x'
-2. Error in line 19, column 9: Syntax error in statement; skipping to ';'.
-3. Error in line 20, column 3: Missing ';' after return statement
+  1. Type mismatch in assignment on line 22: assigning bool (true) to int variable x
+  2. Return type mismatch on line 23: void function 'printResult' returning int value
 
-Expected result: The parser should recognize that the variable declaration is invalid (missing a semi colon), the statement (x = 10) is invalid (missing a semi colon),
-and the return statement is invalid (missing a semi colon). It should parse the rest of the code without issues.
+Expected result: The compiler should parse successfully but report both
+type mismatch errors during semantic analysis.
 */
 
-int x
-int y;
+int x;
 
-void main(void) {
-  x = 10
-  y = 20;
-  return x
+void printResult(void) {
+  x = true;
+  return x;
+}
+
+int main(void) {
+  x = 5;
+  printResult();
+  return 0;
 }

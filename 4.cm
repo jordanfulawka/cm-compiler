@@ -1,33 +1,26 @@
-/* 4.cm - Syntactic Errors: Mismatched parentheses and brackets
+/* 4.cm - Semantic Errors: Void Variable, Redefined Variable, Wrong Argument Count
 
-Description: This sample program contains 3 syntax errors where parentheses or brackets are missing.
-We are testing to see if the parser can recover from missing delimiters.
+Description: This program contains 3 semantic errors of different kinds.
+We are testing void variable declarations, redefinition of a variable in the
+same scope, and calling a function with the wrong number of arguments.
 
 Expected errors:
-    1. Error in line 21, column 3: Missing ')' in if-else statement
-    2. Error in line 27, column 3: Missing ')' in while statement
-    3. Error in line 31, column 12: Syntax error in statement; skipping to ';'.
+  1. Variable 'result' cannot be void (line 17)
+  2. Variable 'x' is already declared in this scope (line 22)
+  3. Incorrect number of arguments in call to 'add' (line 24, expects 2 args, given 1)
 
-Expected result: The parser should detect the missing closing parentheses and opening bracket.
-The rest of the code should be parsed without issues.
+Expected result: The compiler should parse successfully but report all 3
+semantic errors during semantic analysis.
 */
 
-int arr[10];
+int add(int a, int b) {
+  return a + b;
+}
 
-void main(void) {
-  int a;
-  a = input();
-
-  if (a > 0 {
-    output(a);
-  } else {
-    output(0);
-  }
-
-  while (a > 0 {
-    a = a - 1;
-  }
-
-  arr0] = 5;
-  output(arr[0]);
+int main(void) {
+  void result;
+  int x;
+  int x;
+  x = add(1);
+  return 0;
 }

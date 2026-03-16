@@ -424,7 +424,9 @@ public class SemanticAnalyzer implements AbsynVisitor {
         foundMain = true;
     }
     if (!showTable) { // only insert in first pass
-        insert(funcDec.func, funcDec, level);
+      if (!(d.body instanceof NilExp)) {
+        insert(d.func, d, level);
+      }
     }
 
     if (funcDec.body instanceof NilExp) return;
