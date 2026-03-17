@@ -7,6 +7,7 @@ import java.util.HashMap;
 public class SemanticAnalyzer implements AbsynVisitor {
 
   HashMap<String, ArrayList<NodeType>> table = new HashMap<>();
+  HashMap<Integer, ArrayList<String>> pendingSymbols = new HashMap<>();
   public static boolean hasError = false;
   private FunctionDec currentFunction = null;
   private boolean showTable = false;
@@ -56,6 +57,18 @@ public class SemanticAnalyzer implements AbsynVisitor {
 
  // helper to indent during printing
   private void indent(int level) { for (int i = 0; i < level; i++) System.out.print("  "); }
+
+  // collect a symbol string to be printed at scope exit
+  private void collectSymbol(int level, String str) {
+    pendingSymbols.computeIfAbsent(level, k -> new ArrayList<>()).add(str);
+  }
+
+  // flush all collected symbols for a scope level (prints and removes them)
+  private void flushSymbols(int level) {
+    ArrayList<String> syms = pendingSymbols.remove(level);
+    if (syms == null) return;
+    for (String s : syms) { indent(level); System.out.println(s); }
+  }
 
   // helper for printing errors
   private void error(int row, int col, String msg) {
@@ -110,12 +123,17 @@ public class SemanticAnalyzer implements AbsynVisitor {
     errorPass = true; // always allow errors
 
     // add built-in functions
-    insert("input", new FunctionDec(0,0,new NameTy(0,0,NameTy.INT),"input",
-        null,new NilExp(0,0)), level);
-
-    insert("output", new FunctionDec(0,0,new NameTy(0,0,NameTy.VOID),"output",
+    FunctionDec inputDec = new FunctionDec(0,0,new NameTy(0,0,NameTy.INT),"input",
+        null,new NilExp(0,0));
+    FunctionDec outputDec = new FunctionDec(0,0,new NameTy(0,0,NameTy.VOID),"output",
         new VarDecList(0,0,new SimpleDec(0,0,new NameTy(0,0,NameTy.INT),"x"),null),
-        new NilExp(0,0)), level);
+        new NilExp(0,0));
+    insert("input", inputDec, level);
+    insert("output", outputDec, level);
+    if (showTable) {
+        collectSymbol(level, formatFunctionSignature(inputDec));
+        collectSymbol(level, formatFunctionSignature(outputDec));
+    }
 
     if (showTable) {
         indent(level);
@@ -131,6 +149,7 @@ public class SemanticAnalyzer implements AbsynVisitor {
     }
 
     if (showTable) {
+        flushSymbols(level);
         indent(level);
         System.out.println("Leaving the global scope");
     }
@@ -271,12 +290,6 @@ public class SemanticAnalyzer implements AbsynVisitor {
 
     FunctionDec fDec = (FunctionDec) funcType.def;
 
-    // print the fucntion signature
-    if (showTable) {
-        indent(level);
-        System.out.println(formatFunctionSignature(fDec));
-    }
-
     // type check arguments
     VarDecList params = fDec.params;
     ExpList args = exp.args;
@@ -386,7 +399,7 @@ public class SemanticAnalyzer implements AbsynVisitor {
     if (exp.thenpart != null) exp.thenpart.accept(this, level+1);
     if (exp.elsepart != null) exp.elsepart.accept(this, level+1);
     exp.dtype = new SimpleDec(0,0, new NameTy(0,0,NameTy.VOID), "");
-    if (showTable) { indent(level); System.out.println("Leaving the IF block"); }
+    if (showTable) { flushSymbols(level+1); indent(level); System.out.println("Leaving the IF block"); }
   }
 
   // while expression visitor
@@ -396,7 +409,7 @@ public class SemanticAnalyzer implements AbsynVisitor {
     if (exp.e != null) exp.e.accept(this, level+1);
     if (exp.body != null) exp.body.accept(this, level+1);
     exp.dtype = new SimpleDec(0,0, new NameTy(0,0,NameTy.VOID), "");
-    if (showTable) { indent(level); System.out.println("Leaving the WHILE block"); }
+    if (showTable) { flushSymbols(level+1); indent(level); System.out.println("Leaving the WHILE block"); }
   }
 
   // return expression visitor
@@ -430,6 +443,7 @@ public class SemanticAnalyzer implements AbsynVisitor {
 
     if (!(funcDec.body instanceof NilExp)) {
         insert(funcDec.func, funcDec, level);
+        if (showTable) collectSymbol(level, formatFunctionSignature(funcDec));
     }
 
     if (funcDec.body instanceof NilExp) return;
@@ -460,12 +474,13 @@ public class SemanticAnalyzer implements AbsynVisitor {
 
     currentFunction = prevFunc;
 
+    if (showTable) flushSymbols(level);
     delete(level);
     level--;
     if (showTable) {
       indent(level);
       System.out.println("Leaving scope for function " + funcDec.func);
-    }    
+    }
   }
 
   // simple declaration visitor
@@ -475,10 +490,7 @@ public class SemanticAnalyzer implements AbsynVisitor {
       dec.typ = new NameTy(dec.row, dec.col, NameTy.INT);
     }
     insert(dec.name, dec, level);
-    if (showTable) {
-      indent(level);
-      System.out.println(typeName(getType(dec)) + " " +  dec.name);
-    }
+    if (showTable) collectSymbol(level, typeName(getType(dec)) + " " + dec.name);
   }
 
   // array declaration visitor
@@ -488,13 +500,6 @@ public class SemanticAnalyzer implements AbsynVisitor {
       dec.typ = new NameTy(dec.row, dec.col, NameTy.INT);
     }
     insert(dec.name, dec, level);
-
-    if (showTable) {
-      indent(level);
-
-      int length = dec.size;
-
-      System.out.println(typeName(getType(dec)) + " " + dec.name + "[" + length + "]");
-    }
+    if (showTable) collectSymbol(level, typeName(getType(dec)) + " " + dec.name + "[" + dec.size + "]");
   }
 }
