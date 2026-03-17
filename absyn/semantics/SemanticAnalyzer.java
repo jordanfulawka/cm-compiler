@@ -102,33 +102,37 @@ public class SemanticAnalyzer implements AbsynVisitor {
   }
 
   // main entry point for the semantic analyzer 
- public void analyze(DecList program, int level, boolean show) {
+  public void analyze(DecList program, int level, boolean show) {
     hasError = false;
     foundMain = false;
 
+    this.showTable = show;
+    errorPass = true; // always allow errors
+
     // add built-in functions
-    insert("input", new FunctionDec(0, 0, new NameTy(0, 0, NameTy.INT), "input", null, new NilExp(0, 0)), level);
-    insert("output", new FunctionDec(0, 0, new NameTy(0, 0, NameTy.VOID), "output",
-        new VarDecList(0, 0, new SimpleDec(0, 0, new NameTy(0, 0, NameTy.INT), "x"), null),
-        new NilExp(0, 0)), level);
+    insert("input", new FunctionDec(0,0,new NameTy(0,0,NameTy.INT),"input",
+        null,new NilExp(0,0)), level);
 
-    // only check errors
-    this.showTable = false;
-    errorPass = true;
-    if (program != null) program.accept(this, level);
+    insert("output", new FunctionDec(0,0,new NameTy(0,0,NameTy.VOID),"output",
+        new VarDecList(0,0,new SimpleDec(0,0,new NameTy(0,0,NameTy.INT),"x"),null),
+        new NilExp(0,0)), level);
 
-    if (!foundMain) {
-      System.err.println("Error: program must contain a main function");
-      hasError = true;
+    if (showTable) {
+        indent(level);
+        System.out.println("Entering the global scope:");
     }
 
-    // print the tree strucutre
-    if (show) {
-        this.showTable = true;
-        errorPass = false; // disable error reporting
-        if (showTable) { indent(level); System.out.println("Entering the global scope:"); }
-        if (program != null) program.accept(this, level);
-        if (showTable) { indent(level); System.out.println("Leaving the global scope"); }
+    if (program != null)
+        program.accept(this, level);
+
+    if (!foundMain) {
+        System.err.println("Error: program must contain a main function");
+        hasError = true;
+    }
+
+    if (showTable) {
+        indent(level);
+        System.out.println("Leaving the global scope");
     }
 
     delete(level);
@@ -419,47 +423,49 @@ public class SemanticAnalyzer implements AbsynVisitor {
 
   // function dec visitor
   public void visit(FunctionDec funcDec, int level) {
-    // check for main function
+
     if (funcDec.func.equals("main")) {
         foundMain = true;
     }
-    if (!showTable) { // only insert in first pass
-      if (!(d.body instanceof NilExp)) {
-        insert(d.func, d, level);
-      }
+
+    if (!(funcDec.body instanceof NilExp)) {
+        insert(funcDec.func, funcDec, level);
     }
 
     if (funcDec.body instanceof NilExp) return;
 
-    level++;
     if (showTable) {
-      indent(level);
-      System.out.println("Entering scope for function " + funcDec.func);
+        indent(level);
+        System.out.println("Entering scope for function " + funcDec.func);
     }
+    level++;
 
     if (funcDec.params != null)
         for (VarDecList decList = funcDec.params; decList != null; decList = decList.tail)
-            if (decList.head != null) decList.head.accept(this, level);
+            if (decList.head != null)
+                decList.head.accept(this, level);
 
     FunctionDec prevFunc = currentFunction;
     currentFunction = funcDec;
 
     if (funcDec.body instanceof CompoundExp) {
         CompoundExp body = (CompoundExp) funcDec.body;
+
         if (body.decs != null) body.decs.accept(this, level);
         if (body.exps != null) body.exps.accept(this, level);
+
     } else {
         funcDec.body.accept(this, level);
     }
 
     currentFunction = prevFunc;
 
+    delete(level);
+    level--;
     if (showTable) {
-        indent(level);
-        System.out.println("Leaving scope for function " + funcDec.func);
-    }
-
-    if (!showTable) delete(level); // only delete after first pass
+      indent(level);
+      System.out.println("Leaving scope for function " + funcDec.func);
+    }    
   }
 
   // simple declaration visitor

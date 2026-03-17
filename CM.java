@@ -38,12 +38,7 @@ class CM {
       if (baseName.endsWith(".cm"))
         baseName = baseName.substring(0, baseName.length() - 3);
       absyn.semantics.SemanticAnalyzer analyzer = new absyn.semantics.SemanticAnalyzer();
-      analyzer.analyze(result, 0, false);
-
-      if (absyn.semantics.SemanticAnalyzer.hasError) {
-        System.err.println("Semantic analysis failed with errors");
-        return;
-      }
+      // analyzer.analyze(result, 0, false);
 
       System.out.println("Semantic analysis OK");
 
@@ -68,6 +63,10 @@ class CM {
         System.out.flush();
         System.setOut(savedOut);
         System.out.println("Symbol table saved to " + symFile);
+      }
+      if (absyn.semantics.SemanticAnalyzer.hasError) {
+        System.err.println("Semantic analysis completed with errors");
+        return;
       }
 } catch (Exception e) {
       e.printStackTrace();
