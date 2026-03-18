@@ -7,7 +7,6 @@ import java.util.HashMap;
 public class SemanticAnalyzer implements AbsynVisitor {
 
   HashMap<String, ArrayList<NodeType>> table = new HashMap<>();
-  HashMap<Integer, ArrayList<String>> pendingSymbols = new HashMap<>();
   public static boolean hasError = false;
   private FunctionDec currentFunction = null;
   private boolean showTable = false;
@@ -19,6 +18,25 @@ public class SemanticAnalyzer implements AbsynVisitor {
   }
 
  // ---------Hashmap Helper Functions---------
+  private void printTable() {
+    System.out.println("\n===== SYMBOL TABLE =====");
+    for (String key : table.keySet()) {
+        ArrayList<NodeType> list = table.get(key);
+        System.out.print("  " + key + ": [");
+        for (int i = 0; i < list.size(); i++) {
+            NodeType node = list.get(i);
+            String defType;
+            if (node.def instanceof SimpleDec) defType = "Simple";
+            else if (node.def instanceof ArrayDec) defType = "Array";
+            else if (node.def instanceof FunctionDec) defType = "Func";
+            else defType = "?";
+            System.out.print("(level=" + node.level + ", type=" + defType + ", name=" + key + ")");
+            if (i < list.size() - 1) System.out.print(", ");
+        }
+        System.out.println("]");
+    }
+    System.out.println("========================\n");
+  }
 
  // inserts an entry into the hashmap
   private void insert(String name, Dec def, int level) {
@@ -58,16 +76,28 @@ public class SemanticAnalyzer implements AbsynVisitor {
  // helper to indent during printing
   private void indent(int level) { for (int i = 0; i < level; i++) System.out.print("  "); }
 
-  // collect a symbol string to be printed at scope exit
-  private void collectSymbol(int level, String str) {
-    pendingSymbols.computeIfAbsent(level, k -> new ArrayList<>()).add(str);
-  }
-
-  // flush all collected symbols for a scope level (prints and removes them)
-  private void flushSymbols(int level) {
-    ArrayList<String> syms = pendingSymbols.remove(level);
-    if (syms == null) return;
-    for (String s : syms) { indent(level); System.out.println(s); }
+  // Print all symbols at a given level before deleting them
+  private void printSymbolsAtLevel(int level) {
+      for (String key : table.keySet()) {
+        if (!key.equals("output") && !key.equals("input")) {
+          ArrayList<NodeType> list = table.get(key);
+          if (!list.isEmpty() && list.get(0).level == level) {
+              NodeType node = list.get(0);
+              Dec def = node.def;
+              
+              indent(level + 1);
+              if (def instanceof SimpleDec) {
+                  SimpleDec sd = (SimpleDec) def;
+                  System.out.println(sd.name + ": " + typeName(getType(sd)));
+              } else if (def instanceof ArrayDec) {
+                  ArrayDec ad = (ArrayDec) def;
+                  System.out.println(ad.name + "[" + ad.size + "]: " + typeName(getType(ad)));
+              } else if (def instanceof FunctionDec) {
+                  System.out.println(formatFunctionSignature((FunctionDec) def));
+              }
+          }
+        }
+      }
   }
 
   // helper for printing errors
@@ -81,14 +111,20 @@ public class SemanticAnalyzer implements AbsynVisitor {
   // helper for printing function calls
   private String formatFunctionSignature(FunctionDec funcDec) {
     StringBuilder sb = new StringBuilder();
-    sb.append(funcDec.func).append(": ").append(typeName(getType(funcDec))).append(" (");
+    sb.append(funcDec.func).append(":").append(" (");
     VarDecList params = funcDec.params;
-    while (params != null) {
+    if (params == null) {
+      sb.append("void");
+    } else {
+      while (params != null) {
         sb.append(typeName(getType(params.head)));
         params = params.tail;
         if (params != null) sb.append(", ");
+      }
     }
-    sb.append(")");
+    
+    sb.append(") -> ").append(typeName(getType(funcDec)));
+    
     return sb.toString();
   }
 
@@ -130,13 +166,8 @@ public class SemanticAnalyzer implements AbsynVisitor {
         new NilExp(0,0));
     insert("input", inputDec, level);
     insert("output", outputDec, level);
-    if (showTable) {
-        collectSymbol(level, formatFunctionSignature(inputDec));
-        collectSymbol(level, formatFunctionSignature(outputDec));
-    }
 
     if (showTable) {
-        indent(level);
         System.out.println("Entering the global scope:");
     }
 
@@ -149,8 +180,7 @@ public class SemanticAnalyzer implements AbsynVisitor {
     }
 
     if (showTable) {
-        flushSymbols(level);
-        indent(level);
+        printSymbolsAtLevel(level);
         System.out.println("Leaving the global scope");
     }
 
@@ -195,7 +225,7 @@ public class SemanticAnalyzer implements AbsynVisitor {
   //variables
   public void visit(SimpleVar var, int level) {
     if (lookup(var.name) == null) {
-      error(var.row, var.col, "Undefined variable '" + var.name + "'");
+      error(var.row, var.col, "undefined variable '" + var.name + "'");
     }
   }
   public void visit(IndexVar var, int level) {
@@ -206,13 +236,13 @@ public class SemanticAnalyzer implements AbsynVisitor {
         int indexType = getType(var.index.dtype);
         if (indexType != NameTy.INT) {
             error(var.index.row, var.index.col,
-                  "Array index must be of type int, got " + typeName(indexType));
+                  "array index must be of type int, got " + typeName(indexType));
         }
     }
 
     NodeType varType = lookup(var.name);
     if (varType == null) {
-        error(var.row, var.col, "Undefined variable '" + var.name + "'");
+        error(var.row, var.col, "undefined variable '" + var.name + "'");
     } else if (!(varType.def instanceof ArrayDec)) {
         error(var.row, var.col, "'" + var.name + "' is not an array");
     }
@@ -275,44 +305,54 @@ public class SemanticAnalyzer implements AbsynVisitor {
     NodeType funcType = lookup(exp.func);
 
     if (funcType == null || !(funcType.def instanceof FunctionDec)) {
-      error(exp.row, exp.col, "Undefined function '" + exp.func + "'");
+        error(exp.row, exp.col, "undefined function '" + exp.func + "'");
 
-      // fallback type inference
-      if (currentFunction != null)
-          exp.dtype = new SimpleDec(0,0,
-              new NameTy(0,0,getType(currentFunction)), "");
-      else
-          exp.dtype = new SimpleDec(0,0,
-              new NameTy(0,0,NameTy.INT), "");
+        // fallback type inference
+        if (currentFunction != null)
+            exp.dtype = new SimpleDec(0,0,
+                new NameTy(0,0,getType(currentFunction)), "");
+        else
+            exp.dtype = new SimpleDec(0,0,
+                new NameTy(0,0,NameTy.INT), "");
 
-      return;
+        return;
     }
 
     FunctionDec fDec = (FunctionDec) funcType.def;
 
+    // count expected vs actual args
+    int expectedCount = 0;
+    int actualCount = 0;
+    VarDecList countParams = fDec.params;
+    ExpList countArgs = exp.args;
+    while (countParams != null) { expectedCount++; countParams = countParams.tail; }
+    while (countArgs != null)   { actualCount++;   countArgs = countArgs.tail; }
+
+    if (expectedCount != actualCount) {
+        error(exp.row, exp.col, "incorrect number of arguments in call to '" + exp.func 
+            + "', expected " + expectedCount + ", got " + actualCount);
+        exp.dtype = fDec;
+        return;
+    }
+
     // type check arguments
     VarDecList params = fDec.params;
     ExpList args = exp.args;
+    int argNum = 1;
 
     while (params != null && args != null) {
-        Dec paramDec = params.head;
-        Exp argExp = args.head;
-
-        int paramType = getType(paramDec);
-        int argType = getType(argExp.dtype);
+        int paramType = getType(params.head);
+        int argType = getType(args.head.dtype);
 
         if (paramType != argType) {
-            error(argExp.row, argExp.col,
-                  "Type mismatch in argument for function '" + exp.func + "'");
+            error(args.head.row, args.head.col,
+                "type mismatch in argument " + argNum + " of '" + exp.func 
+                + "': expected '" + typeName(paramType) + "', got '" + typeName(argType) + "'");
         }
 
         params = params.tail;
         args = args.tail;
-    }
-
-    if (params != null || args != null) {
-        error(exp.row, exp.col,
-              "Incorrect number of arguments in call to '" + exp.func + "'");
+        argNum++;
     }
 
     exp.dtype = fDec;
@@ -330,7 +370,8 @@ public class SemanticAnalyzer implements AbsynVisitor {
       case OpExp.PLUS: case OpExp.MINUS: case OpExp.MUL: case OpExp.DIV: case OpExp.UMINUS:
         if ((exp.left != null && leftType != NameTy.INT) ||
             (exp.right != null && rightType != NameTy.INT)) {
-            error(exp.row, exp.col, "Arithmetic operators require int operands");
+            error(exp.row, exp.col, "arithmetic operators require int operands, got '"
+            + typeName(leftType) + "' and '" + typeName(rightType) + "'");
         }
         exp.dtype = new SimpleDec(0,0, new NameTy(0,0,NameTy.INT), "");
         break;
@@ -339,14 +380,16 @@ public class SemanticAnalyzer implements AbsynVisitor {
       case OpExp.EQ: case OpExp.NE: case OpExp.AND: case OpExp.OR:
         if ((exp.left != null && leftType != NameTy.INT && leftType != NameTy.BOOL) ||
             (exp.right != null && rightType != NameTy.INT && rightType != NameTy.BOOL)) {
-            error(exp.row, exp.col, "Operator requires int or bool operands");
+            error(exp.row, exp.col, "operator requires int or bool operands, got '"
+            + typeName(leftType) + "' and '" + typeName(rightType) + "'");
         }
         exp.dtype = new SimpleDec(0,0, new NameTy(0,0,NameTy.BOOL), "");
         break;
 
       case OpExp.NOT:
         if (leftType != NameTy.BOOL) {
-            error(exp.row, exp.col, "Operator '!' requires a bool operand");
+            error(exp.right.row, exp.right.col, "operator '!' requires a bool operand, got '"
+            + typeName(rightType) + "'");
         }
         exp.dtype = new SimpleDec(0,0, new NameTy(0,0,NameTy.BOOL), "");
         break;
@@ -364,7 +407,15 @@ public class SemanticAnalyzer implements AbsynVisitor {
     // stop if lhs variable is undefined
     if (exp.lhs instanceof VarExp) {
         VarExp var = (VarExp)exp.lhs;
+        if (var.variable instanceof SimpleVar) {
+            if (lookup(((SimpleVar)var.variable).name) == null)
+                return;
+        }
+    }
 
+    // stop if rhs variable is undefined
+    if (exp.rhs instanceof VarExp) {
+        VarExp var = (VarExp)exp.rhs;
         if (var.variable instanceof SimpleVar) {
             if (lookup(((SimpleVar)var.variable).name) == null)
                 return;
@@ -374,12 +425,19 @@ public class SemanticAnalyzer implements AbsynVisitor {
     int lhsType = getType(exp.lhs.dtype);
     int rhsType = getType(exp.rhs.dtype);
 
-    if (rhsType == NameTy.VOID || lhsType == NameTy.VOID) {
-        error(exp.rhs.row, exp.rhs.col, "Cannot assign a void value");
+    if (lhsType == NameTy.VOID) {
+        error(exp.lhs.row, exp.lhs.col, "cannot assign to a void variable");
+        return;
+    }
+
+    if (rhsType == NameTy.VOID) {
+        error(exp.rhs.row, exp.rhs.col, "cannot assign a 'void' value to '" + typeName(lhsType) + "' variable");
+        return;
     }
 
     if (lhsType != rhsType) {
-        error(exp.row, exp.col, "Type mismatch in assignment");
+        error(exp.row, exp.col, "type mismatch in assignment, cannot assign '" 
+            + typeName(rhsType) + "' to '" + typeName(lhsType) + "'");
     }
 
     exp.dtype = exp.lhs.dtype;
@@ -387,51 +445,89 @@ public class SemanticAnalyzer implements AbsynVisitor {
 
   // if expression visitor
   public void visit(IfExp exp, int level) {
-    level++;
-    if (showTable) { indent(level); System.out.println("Entering a new IF block:"); }
+    // level++;
+    if (showTable) { indent(level + 1); System.out.println("Entering a new IF block:"); }
     if (exp.e != null) {
       exp.e.accept(this, level+1);
       int condType = getType(exp.e.dtype);
       if (condType != NameTy.BOOL && condType != NameTy.INT) {
-          error(exp.e.row, exp.e.col, "If condition must be bool or int");
+          error(exp.e.row, exp.e.col, "if condition must be bool or int, got '" 
+        + typeName(condType) + "'");
       }
     }
     if (exp.thenpart != null) exp.thenpart.accept(this, level+1);
     if (exp.elsepart != null) exp.elsepart.accept(this, level+1);
     exp.dtype = new SimpleDec(0,0, new NameTy(0,0,NameTy.VOID), "");
-    if (showTable) { flushSymbols(level+1); indent(level); System.out.println("Leaving the IF block"); }
+    if (showTable) {
+      printSymbolsAtLevel(level+1);
+      indent(level+1);
+      System.out.println("Leaving the IF block");
+    }
+    delete(level + 1);
   }
 
   // while expression visitor
   public void visit(WhileExp exp, int level) {
-    level++;
-    if (showTable) { indent(level); System.out.println("Entering a new WHILE block:"); }
-    if (exp.e != null) exp.e.accept(this, level+1);
+    if (showTable) { indent(level + 1); System.out.println("Entering a new WHILE block:"); }
+    if (exp.e != null) {
+        exp.e.accept(this, level+1);
+        int condType = getType(exp.e.dtype);
+        if (condType != NameTy.BOOL && condType != NameTy.INT) {
+            error(exp.e.row, exp.e.col, "while condition must be bool or int, got '"
+                + typeName(condType) + "'");
+        }
+    }
     if (exp.body != null) exp.body.accept(this, level+1);
     exp.dtype = new SimpleDec(0,0, new NameTy(0,0,NameTy.VOID), "");
-    if (showTable) { flushSymbols(level+1); indent(level); System.out.println("Leaving the WHILE block"); }
+    if (showTable) {
+        printSymbolsAtLevel(level + 1);
+        indent(level+1);
+        System.out.println("Leaving the WHILE block");
+    }
+    delete(level+1);
   }
 
   // return expression visitor
   public void visit(ReturnExp exp, int level) {
     if (exp.exp != null)
-      exp.exp.accept(this, level);
+        exp.exp.accept(this, level);
 
-    if (currentFunction != null && exp.exp != null) {
-      int expected = getType(currentFunction);
-      int actual = getType(exp.exp.dtype);
+    if (currentFunction != null) {
+        int expected = getType(currentFunction);
 
-      if (expected != actual)
-        error(exp.row, exp.col, "Return type mismatch");
+        if (exp.exp == null || exp.exp instanceof NilExp) {
+            if (expected != NameTy.VOID)
+                error(exp.row, exp.col, "missing return value in non-void function '" 
+                    + currentFunction.func + "': expected '" + typeName(expected) + "'");
+        } else {
+            int actual = getType(exp.exp.dtype);
+            if (expected == NameTy.VOID)
+                error(exp.row, exp.col, "void function '" + currentFunction.func 
+                    + "' should not return a value, got '" + typeName(actual) + "'");
+            else if (expected != actual)
+                error(exp.row, exp.col, "return type mismatch in function '" + currentFunction.func 
+                    + "': expected '" + typeName(expected) + "', got '" + typeName(actual) + "'");
+        }
     }
   }
 
   // compound expression visitor
   public void visit(CompoundExp exp, int level) {
-    if (exp.decs != null) exp.decs.accept(this, level);
-    if (exp.exps != null) exp.exps.accept(this, level);
-    delete(level);
+    if (showTable) {
+      indent(level + 1);
+      System.out.println("Entering compound expression scope:");
+    }
+    if (exp.decs != null) exp.decs.accept(this, level + 1);
+    if (exp.exps != null) exp.exps.accept(this, level + 1);
+    if (showTable) {
+      printSymbolsAtLevel(level + 1);
+    }
+    delete(level + 1);
     exp.dtype = new SimpleDec(0,0, new NameTy(0,0,NameTy.VOID), "");
+    if (showTable) {
+      indent(level + 1);
+      System.out.println("Leaving compound expression scope");
+    }
   }
 
   // function dec visitor
@@ -443,21 +539,18 @@ public class SemanticAnalyzer implements AbsynVisitor {
 
     if (!(funcDec.body instanceof NilExp)) {
         insert(funcDec.func, funcDec, level);
-        if (showTable) collectSymbol(level, formatFunctionSignature(funcDec));
     }
 
     if (funcDec.body instanceof NilExp) return;
-
     if (showTable) {
-        indent(level);
-        System.out.println("Entering scope for function " + funcDec.func);
+        indent(level + 1);
+        System.out.println("Entering scope for function " + funcDec.func + ":");
     }
-    level++;
 
     if (funcDec.params != null)
         for (VarDecList decList = funcDec.params; decList != null; decList = decList.tail)
             if (decList.head != null)
-                decList.head.accept(this, level);
+                decList.head.accept(this, level + 1);
 
     FunctionDec prevFunc = currentFunction;
     currentFunction = funcDec;
@@ -465,41 +558,38 @@ public class SemanticAnalyzer implements AbsynVisitor {
     if (funcDec.body instanceof CompoundExp) {
         CompoundExp body = (CompoundExp) funcDec.body;
 
-        if (body.decs != null) body.decs.accept(this, level);
-        if (body.exps != null) body.exps.accept(this, level);
+        if (body.decs != null) body.decs.accept(this, level + 1);
+        if (body.exps != null) body.exps.accept(this, level + 1);
 
     } else {
-        funcDec.body.accept(this, level);
+        funcDec.body.accept(this, level + 1);
     }
 
     currentFunction = prevFunc;
 
-    if (showTable) flushSymbols(level);
-    delete(level);
-    level--;
     if (showTable) {
-      indent(level);
+      printSymbolsAtLevel(level + 1);
+      indent(level + 1);
       System.out.println("Leaving scope for function " + funcDec.func);
     }
+    delete(level + 1);
   }
 
   // simple declaration visitor
   public void visit(SimpleDec dec, int level) {
     if (dec.typ.typ == NameTy.VOID) {
-      error(dec.row, dec.col, "Variable '" + dec.name + "' cannot be void");
+      error(dec.row, dec.col, "variable '" + dec.name + "' cannot be void");
       dec.typ = new NameTy(dec.row, dec.col, NameTy.INT);
     }
     insert(dec.name, dec, level);
-    if (showTable) collectSymbol(level, typeName(getType(dec)) + " " + dec.name);
   }
 
   // array declaration visitor
   public void visit(ArrayDec dec, int level) {
     if (dec.typ.typ == NameTy.VOID) {
-      error(dec.row, dec.col, "Array '" + dec.name + "' cannot be void");
+      error(dec.row, dec.col, "array '" + dec.name + "' cannot be void");
       dec.typ = new NameTy(dec.row, dec.col, NameTy.INT);
     }
     insert(dec.name, dec, level);
-    if (showTable) collectSymbol(level, typeName(getType(dec)) + " " + dec.name + "[" + dec.size + "]");
   }
 }
