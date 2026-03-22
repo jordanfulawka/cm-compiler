@@ -172,7 +172,7 @@ public class SemanticAnalyzer implements AbsynVisitor {
     }
 
     if (program != null)
-        program.accept(this, level);
+        program.accept(this, level, false);
 
     if (!foundMain) {
         System.err.println("Error: program must contain a main function");
@@ -188,7 +188,7 @@ public class SemanticAnalyzer implements AbsynVisitor {
   }
 
   // lists
-  public void visit(DecList list, int level) {
+  public void visit(DecList list, int level, boolean isAddr) {
     for (DecList curr = list; curr != null; curr = curr.tail) {
       if (curr.head != null) {
 
@@ -198,39 +198,39 @@ public class SemanticAnalyzer implements AbsynVisitor {
           error(funcDec.row, funcDec.col, "main function must be the last function in the file");
         }
 
-        curr.head.accept(this, level);
+        curr.head.accept(this, level, false);
       }
     }
   }
 
-  public void visit(VarDecList list, int level) {
+  public void visit(VarDecList list, int level, boolean isAddr) {
     for (VarDecList curr = list; curr != null; curr = curr.tail) {
       if (curr.head != null) {
-        curr.head.accept(this, level);
+        curr.head.accept(this, level, false);
       }
     }
   }
 
-  public void visit(ExpList list, int level) {
+  public void visit(ExpList list, int level, boolean isAddr) {
     for (ExpList curr = list; curr != null; curr = curr.tail) {
       if (curr.head != null) {
-        curr.head.accept(this, level);
+        curr.head.accept(this, level, false);
       }
     }
   }
 
   //types
-  public void visit(NameTy type, int level) {}
+  public void visit(NameTy type, int level, boolean isAddr) {}
 
   //variables
-  public void visit(SimpleVar var, int level) {
+  public void visit(SimpleVar var, int level, boolean isAddr) {
     if (lookup(var.name) == null) {
       error(var.row, var.col, "undefined variable '" + var.name + "'");
     }
   }
-  public void visit(IndexVar var, int level) {
+  public void visit(IndexVar var, int level, boolean isAddr) {
     if (var.index != null) {
-        var.index.accept(this, level + 1);
+        var.index.accept(this, level + 1, false);
 
         // check type of the index
         int indexType = getType(var.index.dtype);
@@ -249,22 +249,22 @@ public class SemanticAnalyzer implements AbsynVisitor {
   }
 
   // expressions
-  public void visit(NilExp exp, int level) {
+  public void visit(NilExp exp, int level, boolean isAddr) {
     exp.dtype = new SimpleDec(0, 0, new NameTy(0, 0, NameTy.VOID),"");
   }
 
-  public void visit(IntExp exp, int level) {
+  public void visit(IntExp exp, int level, boolean isAddr) {
     exp.dtype = new SimpleDec(0, 0, new NameTy(0, 0, NameTy.INT), "");
   }
 
-  public void visit(BoolExp exp, int level) {
+  public void visit(BoolExp exp, int level, boolean isAddr) {
     exp.dtype = new SimpleDec(0, 0, new NameTy(0, 0, NameTy.BOOL), "");
   }
   
   // variable expression visitor
-  public void visit(VarExp exp, int level) {
+  public void visit(VarExp exp, int level, boolean isAddr) {
     if (exp.variable != null)
-        exp.variable.accept(this, level + 1);
+        exp.variable.accept(this, level + 1, false);
 
     if (exp.variable instanceof SimpleVar) {
         NodeType expVarType = lookup(((SimpleVar)exp.variable).name);
@@ -298,9 +298,9 @@ public class SemanticAnalyzer implements AbsynVisitor {
   }
 
   // call expression visitor
-  public void visit(CallExp exp, int level) {
+  public void visit(CallExp exp, int level, boolean isAddr) {
     if (exp.args != null)
-        exp.args.accept(this, level + 1);
+        exp.args.accept(this, level + 1, false);
 
     NodeType funcType = lookup(exp.func);
 
@@ -359,9 +359,9 @@ public class SemanticAnalyzer implements AbsynVisitor {
   }
 
   // op expression visitor
-  public void visit(OpExp exp, int level) {
-    if (exp.left != null) exp.left.accept(this, level+1);
-    if (exp.right != null) exp.right.accept(this, level+1);
+  public void visit(OpExp exp, int level, boolean isAddr) {
+    if (exp.left != null) exp.left.accept(this, level+1, false);
+    if (exp.right != null) exp.right.accept(this, level+1, false);
 
     int leftType = (exp.left != null) ? getType(exp.left.dtype) : NameTy.VOID;
     int rightType = (exp.right != null) ? getType(exp.right.dtype) : NameTy.VOID;
@@ -400,9 +400,9 @@ public class SemanticAnalyzer implements AbsynVisitor {
   }
 
   // assignment expression visitor
-  public void visit(AssignExp exp, int level) {
-    exp.lhs.accept(this, level);
-    exp.rhs.accept(this, level);
+  public void visit(AssignExp exp, int level, boolean isAddr) {
+    exp.lhs.accept(this, level, true);
+    exp.rhs.accept(this, level, false);
 
     // stop if lhs variable is undefined
     if (exp.lhs instanceof VarExp) {
@@ -444,19 +444,19 @@ public class SemanticAnalyzer implements AbsynVisitor {
   }
 
   // if expression visitor
-  public void visit(IfExp exp, int level) {
+  public void visit(IfExp exp, int level, boolean isAddr) {
     // level++;
     if (showTable) { indent(level + 1); System.out.println("Entering a new IF block:"); }
     if (exp.e != null) {
-      exp.e.accept(this, level+1);
+      exp.e.accept(this, level+1, false);
       int condType = getType(exp.e.dtype);
       if (condType != NameTy.BOOL && condType != NameTy.INT) {
           error(exp.e.row, exp.e.col, "if condition must be bool or int, got '" 
         + typeName(condType) + "'");
       }
     }
-    if (exp.thenpart != null) exp.thenpart.accept(this, level+1);
-    if (exp.elsepart != null) exp.elsepart.accept(this, level+1);
+    if (exp.thenpart != null) exp.thenpart.accept(this, level+1, false);
+    if (exp.elsepart != null) exp.elsepart.accept(this, level+1, false);
     exp.dtype = new SimpleDec(0,0, new NameTy(0,0,NameTy.VOID), "");
     if (showTable) {
       printSymbolsAtLevel(level+1);
@@ -467,17 +467,17 @@ public class SemanticAnalyzer implements AbsynVisitor {
   }
 
   // while expression visitor
-  public void visit(WhileExp exp, int level) {
+  public void visit(WhileExp exp, int level, boolean isAddr) {
     if (showTable) { indent(level + 1); System.out.println("Entering a new WHILE block:"); }
     if (exp.e != null) {
-        exp.e.accept(this, level+1);
+        exp.e.accept(this, level+1, false);
         int condType = getType(exp.e.dtype);
         if (condType != NameTy.BOOL && condType != NameTy.INT) {
             error(exp.e.row, exp.e.col, "while condition must be bool or int, got '"
                 + typeName(condType) + "'");
         }
     }
-    if (exp.body != null) exp.body.accept(this, level+1);
+    if (exp.body != null) exp.body.accept(this, level+1, false);
     exp.dtype = new SimpleDec(0,0, new NameTy(0,0,NameTy.VOID), "");
     if (showTable) {
         printSymbolsAtLevel(level + 1);
@@ -488,9 +488,9 @@ public class SemanticAnalyzer implements AbsynVisitor {
   }
 
   // return expression visitor
-  public void visit(ReturnExp exp, int level) {
+  public void visit(ReturnExp exp, int level, boolean isAddr) {
     if (exp.exp != null)
-        exp.exp.accept(this, level);
+        exp.exp.accept(this, level, false);
 
     if (currentFunction != null) {
         int expected = getType(currentFunction);
@@ -512,13 +512,13 @@ public class SemanticAnalyzer implements AbsynVisitor {
   }
 
   // compound expression visitor
-  public void visit(CompoundExp exp, int level) {
+  public void visit(CompoundExp exp, int level, boolean isAddr) {
     if (showTable) {
       indent(level + 1);
       System.out.println("Entering compound expression scope:");
     }
-    if (exp.decs != null) exp.decs.accept(this, level + 1);
-    if (exp.exps != null) exp.exps.accept(this, level + 1);
+    if (exp.decs != null) exp.decs.accept(this, level + 1, false);
+    if (exp.exps != null) exp.exps.accept(this, level + 1, false);
     if (showTable) {
       printSymbolsAtLevel(level + 1);
     }
@@ -531,7 +531,7 @@ public class SemanticAnalyzer implements AbsynVisitor {
   }
 
   // function dec visitor
-  public void visit(FunctionDec funcDec, int level) {
+  public void visit(FunctionDec funcDec, int level, boolean isAddr) {
 
     if (funcDec.func.equals("main")) {
         foundMain = true;
@@ -550,7 +550,7 @@ public class SemanticAnalyzer implements AbsynVisitor {
     if (funcDec.params != null)
         for (VarDecList decList = funcDec.params; decList != null; decList = decList.tail)
             if (decList.head != null)
-                decList.head.accept(this, level + 1);
+                decList.head.accept(this, level + 1, false);
 
     FunctionDec prevFunc = currentFunction;
     currentFunction = funcDec;
@@ -558,11 +558,11 @@ public class SemanticAnalyzer implements AbsynVisitor {
     if (funcDec.body instanceof CompoundExp) {
         CompoundExp body = (CompoundExp) funcDec.body;
 
-        if (body.decs != null) body.decs.accept(this, level + 1);
-        if (body.exps != null) body.exps.accept(this, level + 1);
+        if (body.decs != null) body.decs.accept(this, level + 1, false);
+        if (body.exps != null) body.exps.accept(this, level + 1, false);
 
     } else {
-        funcDec.body.accept(this, level + 1);
+        funcDec.body.accept(this, level + 1, false);
     }
 
     currentFunction = prevFunc;
@@ -576,7 +576,7 @@ public class SemanticAnalyzer implements AbsynVisitor {
   }
 
   // simple declaration visitor
-  public void visit(SimpleDec dec, int level) {
+  public void visit(SimpleDec dec, int level, boolean isAddr) {
     if (dec.typ.typ == NameTy.VOID) {
       error(dec.row, dec.col, "variable '" + dec.name + "' cannot be void");
       dec.typ = new NameTy(dec.row, dec.col, NameTy.INT);
@@ -585,7 +585,7 @@ public class SemanticAnalyzer implements AbsynVisitor {
   }
 
   // array declaration visitor
-  public void visit(ArrayDec dec, int level) {
+  public void visit(ArrayDec dec, int level, boolean isAddr) {
     if (dec.typ.typ == NameTy.VOID) {
       error(dec.row, dec.col, "array '" + dec.name + "' cannot be void");
       dec.typ = new NameTy(dec.row, dec.col, NameTy.INT);

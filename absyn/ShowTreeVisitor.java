@@ -40,30 +40,30 @@ public class ShowTreeVisitor implements AbsynVisitor {
   // ---------------- Lists ----------------
 
   @Override
-  public void visit(DecList decList, int level) {
+  public void visit(DecList decList, int level, boolean isAddr) {
     for (DecList cur = decList; cur != null; cur = cur.tail) {
-      if (cur.head != null) cur.head.accept(this, level);
+      if (cur.head != null) cur.head.accept(this, level, false);
     }
   }
 
   @Override
-  public void visit(VarDecList varDecList, int level) {
+  public void visit(VarDecList varDecList, int level, boolean isAddr) {
     for (VarDecList cur = varDecList; cur != null; cur = cur.tail) {
-      if (cur.head != null) cur.head.accept(this, level);
+      if (cur.head != null) cur.head.accept(this, level, false);
     }
   }
 
   @Override
-  public void visit(ExpList expList, int level) {
+  public void visit(ExpList expList, int level, boolean isAddr) {
     for (ExpList cur = expList; cur != null; cur = cur.tail) {
-      if (cur.head != null) cur.head.accept(this, level);
+      if (cur.head != null) cur.head.accept(this, level, false);
     }
   }
 
   // ---------------- Types ----------------
 
   @Override
-  public void visit(NameTy nameTy, int level) {
+  public void visit(NameTy nameTy, int level, boolean isAddr) {
     indent(level);
     System.out.println("NameTy: " + tyName(nameTy.typ));
   }
@@ -71,54 +71,54 @@ public class ShowTreeVisitor implements AbsynVisitor {
   // ---------------- Vars ----------------
 
   @Override
-  public void visit(SimpleVar simpleVar, int level) {
+  public void visit(SimpleVar simpleVar, int level, boolean isAddr) {
     indent(level);
     System.out.println("SimpleVar: " + simpleVar.name);
   }
 
   @Override
-  public void visit(IndexVar indexVar, int level) {
+  public void visit(IndexVar indexVar, int level, boolean isAddr) {
     indent(level);
     System.out.println("IndexVar: " + indexVar.name);
     indent(level + 1);
     System.out.println("index:");
-    if (indexVar.index != null) indexVar.index.accept(this, level + 2);
+    if (indexVar.index != null) indexVar.index.accept(this, level + 2, false);
   }
 
   // ---------------- Exps ----------------
 
   @Override
-  public void visit(NilExp nilExp, int level) {
+  public void visit(NilExp nilExp, int level, boolean isAddr) {
     indent(level);
     System.out.println("NilExp");
   }
 
   @Override
-  public void visit(IntExp intExp, int level) {
+  public void visit(IntExp intExp, int level, boolean isAddr) {
     indent(level);
     System.out.println("IntExp: " + intExp.value);
   }
 
   @Override
-  public void visit(BoolExp boolExp, int level) {
+  public void visit(BoolExp boolExp, int level, boolean isAddr) {
     indent(level);
     System.out.println("BoolExp: " + boolExp.value);
   }
 
   @Override
-  public void visit(VarExp varExp, int level) {
+  public void visit(VarExp varExp, int level, boolean isAddr) {
     indent(level);
     System.out.println("VarExp");
-    if (varExp.variable != null) varExp.variable.accept(this, level + 1);
+    if (varExp.variable != null) varExp.variable.accept(this, level + 1, false);
   }
 
   @Override
-  public void visit(CallExp callExp, int level) {
+  public void visit(CallExp callExp, int level, boolean isAddr) {
     indent(level);
     System.out.println("CallExp: " + callExp.func);
     indent(level + 1);
     System.out.println("args:");
-    if (callExp.args != null) callExp.args.accept(this, level + 2);
+    if (callExp.args != null) callExp.args.accept(this, level + 2, false);
     else {
       indent(level + 2);
       System.out.println("(none)");
@@ -126,13 +126,13 @@ public class ShowTreeVisitor implements AbsynVisitor {
   }
 
   @Override
-  public void visit(OpExp opExp, int level) {
+  public void visit(OpExp opExp, int level, boolean isAddr) {
     indent(level);
     System.out.println("OpExp: " + opName(opExp.op));
 
     indent(level + 1);
     System.out.println("left:");
-    if (opExp.left != null) opExp.left.accept(this, level + 2);
+    if (opExp.left != null) opExp.left.accept(this, level + 2, false);
     else {
       indent(level + 2);
       System.out.println("(null)");
@@ -140,72 +140,72 @@ public class ShowTreeVisitor implements AbsynVisitor {
 
     indent(level + 1);
     System.out.println("right:");
-    if (opExp.right != null) opExp.right.accept(this, level + 2);
+    if (opExp.right != null) opExp.right.accept(this, level + 2, false);
   }
 
   @Override
-  public void visit(AssignExp assignExp, int level) {
+  public void visit(AssignExp assignExp, int level, boolean isAddr) {
     indent(level);
     System.out.println("AssignExp");
 
     indent(level + 1);
     System.out.println("lhs:");
-    if (assignExp.lhs != null) assignExp.lhs.accept(this, level + 2);
+    if (assignExp.lhs != null) assignExp.lhs.accept(this, level + 2, true);
 
     indent(level + 1);
     System.out.println("rhs:");
-    if (assignExp.rhs != null) assignExp.rhs.accept(this, level + 2);
+    if (assignExp.rhs != null) assignExp.rhs.accept(this, level + 2, false);
   }
 
   @Override
-  public void visit(IfExp ifExp, int level) {
+  public void visit(IfExp ifExp, int level, boolean isAddr) {
     indent(level);
     System.out.println("IfExp");
 
     indent(level + 1);
     System.out.println("exp:");
-    if (ifExp.e != null) ifExp.e.accept(this, level + 2);
+    if (ifExp.e != null) ifExp.e.accept(this, level + 2, false);
 
     indent(level + 1);
     System.out.println("then:");
-    if (ifExp.thenpart != null) ifExp.thenpart.accept(this, level + 2);
+    if (ifExp.thenpart != null) ifExp.thenpart.accept(this, level + 2, false);
 
     indent(level + 1);
     System.out.println("else:");
-    if (ifExp.elsepart != null) ifExp.elsepart.accept(this, level + 2);
+    if (ifExp.elsepart != null) ifExp.elsepart.accept(this, level + 2, false);
   }
 
   @Override
-  public void visit(WhileExp whileExp, int level) {
+  public void visit(WhileExp whileExp, int level, boolean isAddr) {
     indent(level);
     System.out.println("WhileExp");
 
     indent(level + 1);
     System.out.println("exp:");
-    if (whileExp.e != null) whileExp.e.accept(this, level + 2);
+    if (whileExp.e != null) whileExp.e.accept(this, level + 2, false);
 
     indent(level + 1);
     System.out.println("body:");
-    if (whileExp.body != null) whileExp.body.accept(this, level + 2);
+    if (whileExp.body != null) whileExp.body.accept(this, level + 2, false);
   }
 
   @Override
-  public void visit(ReturnExp returnExp, int level) {
+  public void visit(ReturnExp returnExp, int level, boolean isAddr) {
     indent(level);
     System.out.println("ReturnExp");
     indent(level + 1);
     System.out.println("exp:");
-    if (returnExp.exp != null) returnExp.exp.accept(this, level + 2);
+    if (returnExp.exp != null) returnExp.exp.accept(this, level + 2, false);
   }
 
   @Override
-  public void visit(CompoundExp compoundExp, int level) {
+  public void visit(CompoundExp compoundExp, int level, boolean isAddr) {
     indent(level);
     System.out.println("CompoundExp");
 
     indent(level + 1);
     System.out.println("decs:");
-    if (compoundExp.decs != null) compoundExp.decs.accept(this, level + 2);
+    if (compoundExp.decs != null) compoundExp.decs.accept(this, level + 2, false);
     else {
       indent(level + 2);
       System.out.println("(none)");
@@ -213,7 +213,7 @@ public class ShowTreeVisitor implements AbsynVisitor {
 
     indent(level + 1);
     System.out.println("exps:");
-    if (compoundExp.exps != null) compoundExp.exps.accept(this, level + 2);
+    if (compoundExp.exps != null) compoundExp.exps.accept(this, level + 2, false);
     else {
       indent(level + 2);
       System.out.println("(none)");
@@ -223,17 +223,17 @@ public class ShowTreeVisitor implements AbsynVisitor {
   // ---------------- Decls ----------------
 
   @Override
-  public void visit(FunctionDec functionDec, int level) {
+  public void visit(FunctionDec functionDec, int level, boolean isAddr) {
     indent(level);
     System.out.println("FunctionDec: " + functionDec.func);
 
     indent(level + 1);
     System.out.println("result:");
-    if (functionDec.result != null) functionDec.result.accept(this, level + 2);
+    if (functionDec.result != null) functionDec.result.accept(this, level + 2, false);
 
     indent(level + 1);
     System.out.println("params:");
-    if (functionDec.params != null) functionDec.params.accept(this, level + 2);
+    if (functionDec.params != null) functionDec.params.accept(this, level + 2, false);
     else {
       indent(level + 2);
       System.out.println("(void)");
@@ -241,26 +241,26 @@ public class ShowTreeVisitor implements AbsynVisitor {
 
     indent(level + 1);
     System.out.println("body:");
-    if (functionDec.body != null) functionDec.body.accept(this, level + 2);
+    if (functionDec.body != null) functionDec.body.accept(this, level + 2, false);
   }
 
   @Override
-  public void visit(SimpleDec simpleDec, int level) {
+  public void visit(SimpleDec simpleDec, int level, boolean isAddr) {
     indent(level);
     System.out.println("SimpleDec: " + simpleDec.name);
 
     indent(level + 1);
     System.out.println("type:");
-    if (simpleDec.typ != null) simpleDec.typ.accept(this, level + 2);
+    if (simpleDec.typ != null) simpleDec.typ.accept(this, level + 2, false);
   }
 
   @Override
-  public void visit(ArrayDec arrayDec, int level) {
+  public void visit(ArrayDec arrayDec, int level, boolean isAddr) {
     indent(level);
     System.out.println("ArrayDec: " + arrayDec.name + "[" + arrayDec.size + "]");
 
     indent(level + 1);
     System.out.println("type:");
-    if (arrayDec.typ != null) arrayDec.typ.accept(this, level + 2);
+    if (arrayDec.typ != null) arrayDec.typ.accept(this, level + 2, false);
   }
 }

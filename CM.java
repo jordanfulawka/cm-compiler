@@ -49,7 +49,7 @@ class CM {
         PrintStream savedOut = System.out;
         System.setOut(new PrintStream(new FileOutputStream(absFile)));
         ShowTreeVisitor visitor = new ShowTreeVisitor();
-        result.accept(visitor, 0);
+        result.accept(visitor, 0, false);
         System.out.flush();
         System.setOut(savedOut);
         System.out.println("Syntax tree saved to " + absFile);
