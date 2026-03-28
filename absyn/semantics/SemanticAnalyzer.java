@@ -48,6 +48,15 @@ public class SemanticAnalyzer implements AbsynVisitor {
 
     // Check for duplicate in the same scope
     if (!list.isEmpty() && list.get(0).level == level) {
+        // Allow a prototype to be replaced by its full definition
+        if (list.get(0).def instanceof FunctionDec && def instanceof FunctionDec) {
+            FunctionDec existing = (FunctionDec) list.get(0).def;
+            FunctionDec incoming = (FunctionDec) def;
+            if (existing.body instanceof NilExp && !(incoming.body instanceof NilExp)) {
+                list.set(0, new NodeType(name, def, level));
+                return;
+            }
+        }
         error(def.row, def.col, "variable '" + name + "' is already declared in this scope");
         return;
     }
@@ -537,9 +546,7 @@ public class SemanticAnalyzer implements AbsynVisitor {
         foundMain = true;
     }
 
-    if (!(funcDec.body instanceof NilExp)) {
-        insert(funcDec.func, funcDec, level);
-    }
+    insert(funcDec.func, funcDec, level);
 
     if (funcDec.body instanceof NilExp) return;
     if (showTable) {
