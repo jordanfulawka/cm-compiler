@@ -136,6 +136,7 @@ public class CodeGenerator implements AbsynVisitor {
             System.err.println("Code generation error: no main function");
             return;
         }
+
         emitRM("ST",  fp, globalOffset + ofpFO, fp, "finale: push ofp");
         emitRM("LDA", fp, globalOffset, fp, "finale: push frame");
         emitRM("LDA", ac, 1, pc, "finale: load return ptr");
@@ -168,13 +169,21 @@ public class CodeGenerator implements AbsynVisitor {
     public void visit(SimpleDec dec, int level, boolean isAddr) {
         if (level != 0) return;
         dec.nestLevel = 0;
+        // globalOffset--;
         dec.offset    = globalOffset;
         globalOffset--;
         insertSym(dec.name, dec);
     }
 
     @Override
-    public void visit(ArrayDec dec, int level, boolean isAddr) {}
+    public void visit(ArrayDec dec, int level, boolean isAddr) {
+        if (level != 0) return;
+        dec.nestLevel = 0;
+        // globalOffset -= dec.size;
+        dec.offset = globalOffset;
+        globalOffset -= dec.size;
+        insertSym(dec.name, dec);
+    }
 
     @Override
     public void visit(FunctionDec dec, int level, boolean isAddr) {
@@ -197,6 +206,12 @@ public class CodeGenerator implements AbsynVisitor {
                 sd.offset    = frameOffset;
                 frameOffset--;
                 insertSym(sd.name, sd);
+            } else if (p.head instanceof ArrayDec) {
+                ArrayDec arrayDec = (ArrayDec) p.head;
+                arrayDec.nestLevel = 1;
+                arrayDec.offset = frameOffset;
+                frameOffset--;
+                insertSym(arrayDec.name, arrayDec);
             }
         }
 
@@ -229,6 +244,12 @@ public class CodeGenerator implements AbsynVisitor {
                     sd.offset    = frameOffset;
                     frameOffset--;
                     insertSym(sd.name, sd);
+                } else if (d.head instanceof ArrayDec) {
+                    ArrayDec arrayDec = (ArrayDec) d.head;
+                    arrayDec.nestLevel = nestLevel;
+                    arrayDec.offset = frameOffset;
+                    frameOffset -= arrayDec.size;
+                    insertSym(arrayDec.name, arrayDec);
                 }
             }
         }
@@ -275,7 +296,55 @@ public class CodeGenerator implements AbsynVisitor {
     }
 
     @Override
-    public void visit(IndexVar var, int level, boolean isAddr) {}
+    public void visit(IndexVar var, int level, boolean isAddr) {
+        Dec dec = lookupSym(var.name);
+        if (!(dec instanceof ArrayDec)) return;
+        ArrayDec arrayDec = (ArrayDec) dec;
+
+        int baseReg = (arrayDec.nestLevel == 0) ? gp : fp;
+
+        // depending on global or local/parameter, load load as address or load as value
+        if (arrayDec.nestLevel == 0) {
+            emitRM("LDA", ac, arrayDec.offset, baseReg, "load base address of " + var.name);
+        } else {
+            emitRM("LD", ac, arrayDec.offset, baseReg, "load base address of " + var.name);
+        }
+        emitRM("ST", ac, level - 1, fp, "store array base addr");
+
+        var.index.accept(this, level - 2, false);
+        emitRM("LD", ac, level - 2, fp, "load array index");
+
+
+        // for index < 0
+        int skipHalt1 = emitSkip(1);
+        emitRO("HALT", 0, 0, 0, "halt: index below 0");
+        int restoreHalt1 = emitLoc;
+        emitBackup(skipHalt1);
+        emitRM_Abs("JGE", ac, restoreHalt1, "skip halt if index >= 0");
+        emitRestore();
+
+        // for index >= size
+        emitRM("LDC", ac1, arrayDec.size, 0, "load array size");
+        emitRO("SUB", ac, ac, ac1, "index - size");
+        int skipHalt2 = emitSkip(1);
+        emitRO("HALT", 0, 0, 0, "halt: index above bound");
+        int restoreHalt2 = emitLoc;
+        emitBackup(skipHalt2);
+        emitRM_Abs("JLT", ac, restoreHalt2, "skip halt if index < size");
+        emitRestore();
+
+        emitRM("LD", ac, level - 2, fp, "reload array index");
+
+        emitRM("LD", ac1, level - 1, fp, "load array base addr");
+        emitRO("SUB", ac, ac1, ac, "base - index = element address");
+        emitRM("ST", ac, level, fp, "store element address");
+
+        if (!isAddr) {
+            emitRM("LD", ac, level, fp, "load element address");
+            emitRM("LD", ac, 0, ac, "dereference, load element value");
+            emitRM("ST", ac, level, fp, "store element value");
+        }
+    }
 
     @Override public void visit(NilExp e, int level, boolean isAddr) {}
 
@@ -470,10 +539,28 @@ public class CodeGenerator implements AbsynVisitor {
 
         int argSlot = level + initFO;
         for (ExpList a = exp.args; a != null; a = a.tail) {
+            // Check if this argument is an array being passed by reference
+            if (a.head instanceof VarExp) {
+                VarExp ve = (VarExp) a.head;
+                if (ve.variable instanceof SimpleVar) {
+                    Dec d = lookupSym(((SimpleVar) ve.variable).name);
+                    if (d instanceof ArrayDec) {
+                        ArrayDec ad = (ArrayDec) d;
+                        int base = (ad.nestLevel == 0) ? gp : fp;
+                        if (ad.nestLevel == 0) {
+                            emitRM("LDA", ac, ad.offset, base, "pass array base address");
+                        } else {
+                            emitRM("LD", ac, ad.offset, base, "pass array base address");
+                        }
+                        emitRM("ST", ac, argSlot, fp, "store array arg");
+                        argSlot--;
+                        continue;
+                    }
+                }
+            }
             a.head.accept(this, argSlot, false);
             argSlot--;
         }
-
 
         emitRM("ST",  fp, level + ofpFO, fp, "call " + exp.func + ": push ofp");
         emitRM("LDA", fp, level, fp,          "call " + exp.func + ": push frame");

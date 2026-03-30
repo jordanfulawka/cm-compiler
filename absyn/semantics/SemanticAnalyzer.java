@@ -522,10 +522,6 @@ public class SemanticAnalyzer implements AbsynVisitor {
 
   // compound expression visitor
   public void visit(CompoundExp exp, int level, boolean isAddr) {
-    if (showTable) {
-      indent(level + 1);
-      System.out.println("Entering compound expression scope:");
-    }
     if (exp.decs != null) exp.decs.accept(this, level + 1, false);
     if (exp.exps != null) exp.exps.accept(this, level + 1, false);
     if (showTable) {
@@ -533,10 +529,6 @@ public class SemanticAnalyzer implements AbsynVisitor {
     }
     delete(level + 1);
     exp.dtype = new SimpleDec(0,0, new NameTy(0,0,NameTy.VOID), "");
-    if (showTable) {
-      indent(level + 1);
-      System.out.println("Leaving compound expression scope");
-    }
   }
 
   // function dec visitor
