@@ -1,48 +1,32 @@
-/* 5.cm - Stress Test: Many Semantic Errors
-
-Description: This program is a stress test containing many semantic errors of
-all different kinds. We are testing that the semantic analyzer recovers from
-each error and continues to report all subsequent errors.
-
-Expected errors:
-  1. Array 'data' cannot be void (line 18)
-  2. Variable 'x' is already declared in this scope (line 25)
-  3. Undefined variable 'undeclaredVar' (line 27)
-  4. Type mismatch in assignment: assigning bool to int (line 28)
-  5. Undefined function 'mystery' (line 29)
-  6. Return type mismatch: int function returning bool (line 30)
-  7. Type mismatch in argument for function 'process' (line 37)
-  8. Incorrect number of arguments in call to 'process' (line 38)
-  9. Variable 'badVar' cannot be void (line 42)
-  10. Undefined variable 'ghost' used in expression (line 45)
-
-Expected result: The compiler should parse successfully and report all
-semantic errors, demonstrating full error recovery throughout the program.
+/* 5.cm
+Invalid program - Semantic errors
+Tests:
+   Error in line 21, column 13: undefined variable 'z'
+   Error in line 23, column 5: incorrect number of arguments in call to 'add', expected 2, got 3
+   Error in line 29, column 12: undefined variable 'n'
+ These errors should be caught during semantic analysis.
 */
 
-void data[5];
+int x;
+int y;
 
-int process(int a, int b) {
-  return a + b;
-}
-
-int brokenFunc(void) {
-  int x;
-  int x;
-  int result;
-  result = undeclaredVar + 1;
-  result = true;
-  result = mystery(result);
-  return false;
+void add(int a, int b) {
+    x = a + b;
 }
 
 int main(void) {
-  int a;
-  int b;
-  void badVar;
-  a = 1;
-  b = ghost + a;
-  a = process(true, b);
-  b = process(1);
-  return 0;
+    x = input();
+    y = input();
+
+    x = x + z;
+
+    add(x, y, x);
+
+    if (x > 0) {
+        int n;
+        n = x * 2;
+    }
+    output(n);
+
+    return 0;
 }

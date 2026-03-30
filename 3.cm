@@ -1,26 +1,49 @@
-/* 3.cm - Semantic Errors: Type Mismatches
-
-Description: This program contains 2 semantic errors involving type mismatches.
-We are testing that the semantic analyzer correctly catches assignments between
-incompatible types and a return type mismatch in a function.
-
-Expected errors:
-  1. Type mismatch in assignment on line 22: assigning bool (true) to int variable x
-  2. Return type mismatch on line 23: void function 'printResult' returning int value
-
-Expected result: The compiler should parse successfully but report both
-type mismatch errors during semantic analysis.
+/* 3.cm
+Valid program - Iterative binary search
+Tests:
+   - Array parameter passing by reference
+   - While loop with complex condition
+   - If/else statements
+   - Return values from functions
+   - Multiple local variables
+Expected: reads 10 sorted numbers and a target, outputs the index of the target or -1 if not found
 */
 
-int x;
+int data[10];
 
-void printResult(void) {
-  x = true;
-  return x;
+int bsearch(int arr[], int low, int high, int target) {
+    int mid;
+    int found;
+    int result;
+    found = 0;
+    result = 0 - 1;
+    while (low < high + 1) {
+        mid = (low + high) / 2;
+        if (arr[mid] < target) {
+            low = mid + 1;
+        } else {
+            if (target < arr[mid]) {
+                high = mid - 1;
+            } else {
+                result = mid;
+                low = high + 1;
+            }
+        }
+    }
+    return result;
 }
 
 int main(void) {
-  x = 5;
-  printResult();
-  return 0;
+    int i;
+    int target;
+    int idx;
+    i = 0;
+    while (i < 10) {
+        data[i] = input();
+        i = i + 1;
+    }
+    target = input();
+    idx = bsearch(data, 0, 9, target);
+    output(idx);
+    return 0;
 }

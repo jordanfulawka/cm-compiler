@@ -1,23 +1,25 @@
-/* 2.cm - Semantic Errors: Undefined Identifiers
-
-Description: This program contains 2 semantic errors involving the use of
-identifiers that were never declared. We are testing that the semantic
-analyzer correctly catches uses of undefined variables and undefined functions.
-
-Expected errors:
-  1. Undefined variable 'z' used in an expression on line 19
-  2. Undefined function 'compute' called on line 20
-
-Expected result: The compiler should parse successfully but report both
-undefined identifier errors during semantic analysis.
+/* 1.cm
+Valid program - Simple arithmetic and I/O
+Tests:
+   - Basic variable declaration and assignment
+   - Arithmetic operations (+, -, *, /)
+   - Input and output built-in functions
+   - Simple while loop
+Expected: reads a number, prints its factorial
 */
 
-int x;
-int y;
+int result;
+int i;
 
 int main(void) {
-  x = 5;
-  y = z + 1;
-  x = compute(x);
-  return 0;
+    int n;
+    result = 1;
+    n = input();
+    i = 1;
+    while (i < n + 1) {
+        result = result * i;
+        i = i + 1;
+    }
+    output(result);
+    return 0;
 }

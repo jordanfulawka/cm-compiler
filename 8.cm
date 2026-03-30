@@ -1,0 +1,40 @@
+/* 8.cm
+Invalid program - Semantic errors
+Tests:
+   Error in line 33, column 13: undefined function 'count'
+   Error in line 38, column 14: arithmetic operators require int operands, got 'void' and 'int'
+   Error in line 41, column 23: undefined variable 'z'
+The program syntactically parses correctly but fails semantic analysis.
+It attempts to accumulate a sum across an array but has type and declaration errors.
+*/
+
+int total;
+int count;
+
+void accumulate(int n) {
+    total = total + n;
+}
+
+int main(void) {
+    int i;
+    int result;
+
+    total = 0;
+    count = 5;
+    i = 0;
+
+    while (i < count) {
+        /* ERROR 1: count is an int variable, not a function */
+        i = count(i);
+        i = i + 1;
+    }
+
+    /* ERROR 2: accumulate returns void, cannot use in expression */
+    result = accumulate(total) + 1;
+
+    /* ERROR 3: z is never declared */
+    result = result + z;
+
+    output(result);
+    return 0;
+}

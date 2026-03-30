@@ -1,0 +1,61 @@
+/* 5.cm - Many Errors Test: Many Lexical and Syntactic Errors
+
+Description: This program contains numerous lexical and syntactic errors to test the parser's error handling capabilities.
+This is a stress test of all of the different aspects of our error handling and recovery implementations.
+
+Lexical Errors:
+    1. Lexical error at line 28, col 6: illegal character '%'
+    2. Lexical error at line 29, col 6: illegal character '?'
+    3. Lexical error at line 30, col 6: illegal character ':'
+    4. Lexical error at line 31, col 6: illegal character '^'
+    5. Lexical error at line 32, col 6: illegal character '`'
+Syntactic Errors:
+    1. Error in line 28, column 5: Syntax error in variable declaration, expected ';' or '[' after identifier 'a'
+    2. Error in line 29, column 5: Syntax error in variable declaration, expected ';' or '[' after identifier 'c'
+    3. Error in line 30, column 5: Syntax error in variable declaration, expected ';' or '[' after identifier 'd'
+    4. Error in line 31, column 5: Syntax error in variable declaration, expected ';' or '[' after identifier 'f'
+    5. Error in line 32, column 5: Syntax error in variable declaration, expected ';' or '[' after identifier 'g'
+    6. Error in line 38, column 8: Syntax error in statement; skipping to ';'.
+    7. Error in line 39, column 3: Missing ')' in if-else statement
+    8. Error in line 45, column 3: Missing ')' in while statement
+    9. Error in line 49, column 3: Missing ';' after return statement
+    10. Error in line 52, column 6: Syntax error: missing ')' or '}' in function declaration
+
+Expected Result: The scanner and parser should report all of the errors and continue parsing the rest of the code.
+It should contain 5 lexical errors and 10 syntactic errors in total. 
+*/
+
+int a%b;
+int c?;
+int d:e;
+int f^;
+int g`;
+
+int x;
+
+void main(void) {
+  x = 1
+  int y;
+  if (x > 0 {
+    y = x + 1;
+  } else {
+    y = 0;
+  }
+
+  while (y > 0 {
+    y = y - 1;
+  }
+
+  return y
+}
+
+void broken(void) 
+  int z;
+  z = ;
+  output(z);
+}
+void another(void) {
+  int w;
+  w = 1;
+  output(w);
+}

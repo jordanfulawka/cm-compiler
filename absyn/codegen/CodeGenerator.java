@@ -314,26 +314,31 @@ public class CodeGenerator implements AbsynVisitor {
         var.index.accept(this, level - 2, false);
         emitRM("LD", ac, level - 2, fp, "load array index");
 
-
         // for index < 0
         int skipHalt1 = emitSkip(1);
+        emitRM("LDC", ac, -20000, 0, "error code: index below 0");
+        emitRO("OUT", ac, 0, 0, "print error code");
         emitRO("HALT", 0, 0, 0, "halt: index below 0");
         int restoreHalt1 = emitLoc;
         emitBackup(skipHalt1);
         emitRM_Abs("JGE", ac, restoreHalt1, "skip halt if index >= 0");
         emitRestore();
 
-        // for index >= size
-        emitRM("LDC", ac1, arrayDec.size, 0, "load array size");
-        emitRO("SUB", ac, ac, ac1, "index - size");
-        int skipHalt2 = emitSkip(1);
-        emitRO("HALT", 0, 0, 0, "halt: index above bound");
-        int restoreHalt2 = emitLoc;
-        emitBackup(skipHalt2);
-        emitRM_Abs("JLT", ac, restoreHalt2, "skip halt if index < size");
-        emitRestore();
+        if (arrayDec.size > 0) {
+            emitRM("LDC", ac1, arrayDec.size, 0, "load array size");
+            emitRO("SUB", ac, ac, ac1, "index - size");
+            // for index > size
+            int skipHalt2 = emitSkip(1);
+            emitRM("LDC", ac, -20000, 0, "error code: index above bound");
+            emitRO("OUT", ac, 0, 0, "print error code");
+            emitRO("HALT", 0, 0, 0, "halt: index above bound");
+            int restoreHalt2 = emitLoc;
+            emitBackup(skipHalt2);
+            emitRM_Abs("JLT", ac, restoreHalt2, "skip halt if index < size");
+            emitRestore();
 
-        emitRM("LD", ac, level - 2, fp, "reload array index");
+            emitRM("LD", ac, level - 2, fp, "reload array index");
+        }
 
         emitRM("LD", ac1, level - 1, fp, "load array base addr");
         emitRO("SUB", ac, ac1, ac, "base - index = element address");

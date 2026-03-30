@@ -1,0 +1,34 @@
+/* 7.cm
+Invalid program - Runtime error: array index below zero
+Tests:
+   Runtime Error: Array indexed with a negative value
+     - Program reads a number and uses it as array index
+     - If user enters a negative number, runtime bounds check fires
+     - Should compile successfully but HALT at runtime
+   Error in line 23, column 5: void function 'fill' should not return a value, got 'int'
+The program compiles with semantic warnings/errors but the runtime error fires first during execution.
+*/
+
+int b[10];
+
+void fill(int arr[], int n) {
+    int i;
+    i = 0;
+    while (i < n) {
+        arr[i] = i * i;
+        i = i + 1;
+    }
+    return n;
+}
+
+int main(void) {
+    int idx;
+    fill(b, 10);
+
+    /* read an index from user runtime error if input is negative */
+    idx = input();
+
+    output(b[idx]);
+
+    return 0;
+}
