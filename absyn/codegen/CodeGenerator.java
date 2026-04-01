@@ -329,7 +329,7 @@ public class CodeGenerator implements AbsynVisitor {
             emitRO("SUB", ac, ac, ac1, "index - size");
             // for index > size
             int skipHalt2 = emitSkip(1);
-            emitRM("LDC", ac, -20000, 0, "error code: index above bound");
+            emitRM("LDC", ac, -10000, 0, "error code: index above bound");
             emitRO("OUT", ac, 0, 0, "print error code");
             emitRO("HALT", 0, 0, 0, "halt: index above bound");
             int restoreHalt2 = emitLoc;

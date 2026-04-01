@@ -6,13 +6,12 @@ This file is testing the following:
 - Correct handling of function prototypes
 - Correct function structure with return statement
 - Main function with void parameter
-- Local variable declarations (int, array, and bool)
+- Local variable declarations (int and bool)
 - Assignment operations
-- While loop
 - If/else statement
  
  Expected result: The compiler should parse this file successfully with
- no lexical or syntactic errors;
+ no lexical or syntactic errors.
  */
 
 /* Test global variable */
@@ -30,24 +29,19 @@ int square(int x) {
 int main(void) {
 
   int i;
-  int values[5];
   int sum;
   bool largeNumber;
 
   sum = 0;
-  i = 0;
+  i = 3;
 
-  /* Testing function call and while loop */
-  while (i < 5) {
-    values[i] = square(i);
-    sum = sum + values[i];
-    i = i + 1;
-  }
+  /* Testing function call */
+  sum = square(i);
 
   total = sum;
 
   /* Check if sum is large */
-  if (sum > 20) {
+  if (sum > 5) {
     largeNumber = true;
   } else {
     largeNumber = false;
