@@ -24,15 +24,12 @@ int main(void) {
     i = 0;
 
     while (i < count) {
-        /* ERROR 1: count is an int variable, not a function */
         i = count(i);
         i = i + 1;
     }
 
-    /* ERROR 2: accumulate returns void, cannot use in expression */
     result = accumulate(total) + 1;
 
-    /* ERROR 3: z is never declared */
     result = result + z;
 
     output(result);

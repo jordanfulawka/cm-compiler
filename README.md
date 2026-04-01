@@ -30,3 +30,8 @@ For semantic analyzer:
 ```java -cp /usr/share/java/java-cup-0.11b.jar:/usr/share/java/java-cup-0.11b-runtime.jar:. CM -s <filename>.cm```
 or
 ```make parse FILE=fac.cm FLAGS=-s```
+
+For code generation:
+```java -cp /usr/share/java/java-cup-0.11b.jar:/usr/share/java/java-cup-0.11b-runtime.jar:. CM -c <filename>.cm```
+or
+```make parse FILE=fac.cm FLAGS=-c```
